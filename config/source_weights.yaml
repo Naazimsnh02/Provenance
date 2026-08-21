@@ -1,0 +1,39 @@
+# Fact resolution weights.
+#
+#   score = confidence * source_weight[source] * 0.5 ** (age_days / half_life_days)
+#
+# This is the deliberate departure from ServiceNow's IRE, which resolves conflicts
+# by static numeric precedence regardless of recency or plausibility (PRD §4.1).
+# Here precedence is only one of three terms.
+#
+# Rationale for the ordering: an agent that has already reconciled a fact and
+# attached a rationale outranks any single raw source; direct hardware discovery
+# outranks a management-plane record; a management-plane record outranks a
+# human-maintained CMDB entry -- because the CMDB entry is the thing this
+# product exists to correct.
+#
+# NOTE: the PRD specifies a single flat weight per source. Per-attribute
+# weighting (HRIS should dominate for person.*, procurement for purchase.*)
+# is deliberately NOT implemented here; it is a Phase 2 tuning question
+# alongside PRD §16 open question 2.
+
+weights:
+  agent: 0.98              # fleet-asserted, carries a rationale_id into the ledger
+  jamf: 0.95               # local agent, direct hardware read
+  sccm: 0.93               # local agent, direct hardware read
+  intune: 0.92             # MDM; authoritative for enrolled devices
+  lansweeper: 0.88         # network/agent discovery, broader but noisier
+  entra: 0.85              # directory object; hybrid-join duplicates are common
+  okta: 0.82               # identity/activity signal, thin on hardware
+  procurement: 0.80        # authoritative at purchase, decays fast afterwards
+  hris: 0.80               # authoritative for people, silent on hardware
+  servicenow_asset: 0.70   # alm_asset: financial/tag truth, stale hardware truth
+  servicenow_ci: 0.60      # cmdb_ci: the record under correction
+
+default_weight: 0.50       # any source not listed above
+
+recency:
+  half_life_days: 30
+  # Per-subject-type overrides. Empty = every subject uses half_life_days.
+  # PRD §16: 30d suits laptops; servers and network gear may warrant longer.
+  by_subject_type: {}

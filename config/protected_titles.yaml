@@ -1,0 +1,29 @@
+# Seats that Steward may never suspend or revoke, at any tier, under any signal.
+# This is a code-enforced guardrail, not prompt guidance (PRD §6.5).
+#
+# Steward is specified but NOT built in Phase 1. This file exists so the
+# guardrail is configuration from day one rather than a retrofit, and so the
+# Phase 1 registry stub for Steward has a real scope to point at.
+
+protected_title_ids: []
+
+# Substring markers on SoftwareTitle.product that mark a title protected even
+# when its title_id has not been enumerated above. Matched case-insensitively.
+protected_title_markers:
+  - "break-glass"
+  - "breakglass"
+  - "privileged access"
+  - "pam"
+  - "global admin"
+  - "root access"
+  - "emergency access"
+
+# Never suspend a seat held by a person in one of these employment states.
+protected_employment_statuses:
+  - on_leave
+  - pre_start
+
+# Never suspend where the ONLY dormancy signal is "no usage API available"
+# and the seat is younger than this. Absence of evidence is not evidence of
+# absence (PRD §6.5).
+min_days_since_assignment_when_signal_less: 90

@@ -1,0 +1,99 @@
+{
+  "//": "Composite indexes required by PRD §5. Every query the repositories issue is expressible against one of these. Deploy with: firebase deploy --only firestore:indexes",
+  "indexes": [
+    {
+      "//": "GET /api/proposals?status=&tier= — the demo UI's queue view.",
+      "collectionGroup": "proposals",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "assigned_tier", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "//": "The 15-minute rollback sweeper: T1 proposals past their grace deadline.",
+      "collectionGroup": "proposals",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "grace_deadline", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "//": "The reasoning chain for one proposal, oldest first.",
+      "collectionGroup": "ledger",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "proposal_id", "order": "ASCENDING" },
+        { "fieldPath": "ts", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "//": "Per-agent audit trail — Attestor's SOX pack reads this.",
+      "collectionGroup": "ledger",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "agent_id", "order": "ASCENDING" },
+        { "fieldPath": "ts", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "//": "The Normalizer's backlog sweep.",
+      "collectionGroup": "raw_installs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "normalization_status", "order": "ASCENDING" },
+        { "fieldPath": "observed_at", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "//": "Steward's dormancy sweep (agent not built in Phase 1; index ships with the layout).",
+      "collectionGroup": "seats",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "last_active_at", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "//": "Renewal's contract calendar scan (agent not built in Phase 1).",
+      "collectionGroup": "contracts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "end_date", "order": "ASCENDING" },
+        { "fieldPath": "vendor", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "//": "Current value of one attribute for one asset — the fact resolution read.",
+      "collectionGroup": "facts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "attribute", "order": "ASCENDING" },
+        { "fieldPath": "superseded_by", "order": "ASCENDING" },
+        { "fieldPath": "observed_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "//": "Custody chain for one asset, in the order it happened.",
+      "collectionGroup": "custody_events",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "asset_id", "order": "ASCENDING" },
+        { "fieldPath": "occurred_at", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": [
+    {
+      "//": "`superseded_by` is null on every current fact, and Firestore does not index null for range queries by default. Explicit single-field indexing keeps the resolution read cheap.",
+      "collectionGroup": "facts",
+      "fieldPath": "superseded_by",
+      "indexes": [
+        { "order": "ASCENDING", "queryScope": "COLLECTION" },
+        { "order": "DESCENDING", "queryScope": "COLLECTION" }
+      ]
+    }
+  ]
+}

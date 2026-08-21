@@ -1,0 +1,150 @@
+rules_version = '2';
+
+// Provenance — Firestore security rules.
+//
+// The load-bearing rule is the `ledger` block: update and delete are denied for
+// EVERY principal, service accounts included. `LedgerStore` exposes `append()`
+// and no mutating method, and this file makes that hold even for a caller who
+// opens a raw client and reaches around the repository. Both halves are needed:
+// an interface without a rule is a convention, a rule without an interface is a
+// trap waiting for someone to fall into.
+//
+// Note on scope: Cloud Run reaches Firestore over Admin SDK credentials, which
+// bypass rules entirely. These rules therefore govern client SDK access and
+// serve as the declared, reviewable statement of intent for the collections
+// below; the application-side control is the repository interface. The Agent
+// Gateway is what keeps agents off a direct client in the first place.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------------
+    // The Decision Ledger. Append-only. No exceptions, no principals.
+    // ---------------------------------------------------------------------
+    match /ledger/{entryId} {
+      allow read:   if request.auth != null;
+      allow create: if request.auth != null
+                    && request.resource.data.keys().hasAll([
+                         'entry_id', 'ts', 'proposal_id', 'agent_id',
+                         'agent_version', 'action_kind', 'tier', 'outcome',
+                         'actor', 'evidence_hash', 'reasoning_trace'
+                       ])
+                    && request.resource.data.entry_id == entryId
+                    && request.resource.data.tier is int
+                    && request.resource.data.tier >= 0
+                    && request.resource.data.tier <= 3;
+
+      // Deliberately absent from any allow: update, delete.
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------------
+    // Provenanced facts. Append-only in value; the ONLY mutable field is
+    // `superseded_by`, and it may only ever be set, never cleared or changed.
+    // A correction is a new fact, not an edit to an old one.
+    // ---------------------------------------------------------------------
+    match /assets/{assetId}/facts/{factId} {
+      allow read:   if request.auth != null;
+      allow create: if request.auth != null
+                    && request.resource.data.fact_id == factId;
+      allow update: if request.auth != null
+                    && request.resource.data.diff(resource.data)
+                         .affectedKeys().hasOnly(['superseded_by'])
+                    && resource.data.superseded_by == null
+                    && request.resource.data.superseded_by != null
+                    && request.resource.data.superseded_by != factId;
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------------
+    // Proposals. An agent proposes; the broker and the API decide. Nothing
+    // is ever deleted — a refused or rolled-back proposal is evidence.
+    // ---------------------------------------------------------------------
+    match /proposals/{proposalId} {
+      allow read:         if request.auth != null;
+      allow create, update: if request.auth != null;
+      allow delete:       if false;
+    }
+
+    // ---------------------------------------------------------------------
+    // Custody events. The chain of custody is evidence: append-only.
+    // ---------------------------------------------------------------------
+    match /custody_events/{eventId} {
+      allow read:   if request.auth != null;
+      allow create: if request.auth != null;
+      allow update, delete: if false;
+    }
+
+    // ---------------------------------------------------------------------
+    // Operational state. Mutable, but never deletable — Provenance corrects
+    // records, it does not make them disappear.
+    // ---------------------------------------------------------------------
+    match /assets/{docId} {
+      allow read:           if request.auth != null;
+      allow create, update: if request.auth != null;
+      allow delete:         if false;
+    }
+
+    match /people/{docId} {
+      allow read:           if request.auth != null;
+      allow create, update: if request.auth != null;
+      allow delete:         if false;
+    }
+
+    match /software_titles/{docId} {
+      allow read:           if request.auth != null;
+      allow create, update: if request.auth != null;
+      allow delete:         if false;
+    }
+
+    match /raw_installs/{docId} {
+      allow read:           if request.auth != null;
+      allow create, update: if request.auth != null;
+      allow delete:         if false;
+    }
+
+    match /entitlements/{docId} {
+      allow read:           if request.auth != null;
+      allow create, update: if request.auth != null;
+      allow delete:         if false;
+    }
+
+    match /elp/{docId} {
+      allow read:           if request.auth != null;
+      allow create, update: if request.auth != null;
+      allow delete:         if false;
+    }
+
+    match /seats/{docId} {
+      allow read:           if request.auth != null;
+      allow create, update: if request.auth != null;
+      allow delete:         if false;
+    }
+
+    match /contracts/{docId} {
+      allow read:           if request.auth != null;
+      allow create, update: if request.auth != null;
+      allow delete:         if false;
+    }
+
+    match /agent_registry/{docId} {
+      allow read:           if request.auth != null;
+      allow create, update: if request.auth != null;
+      allow delete:         if false;
+    }
+
+    match /source_records/{source}/records/{recordId} {
+      allow read:           if request.auth != null;
+      allow create, update: if request.auth != null;
+      allow delete:         if false;
+    }
+
+    // Firestore denies by default; this states it explicitly so that adding a
+    // collection is a deliberate act with a reviewed rule, not an omission.
+    // (Rules are OR-ed across matches, so this cannot weaken anything above.)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

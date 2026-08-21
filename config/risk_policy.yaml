@@ -1,0 +1,49 @@
+# Deterministic tier table. The broker NEVER asks a model what tier something is.
+# Transcribed from PRD §3.2. Changing a tier here is a governance change.
+
+actions:
+  cmdb.field.correct:        { tier: 0 }
+  cmdb.ci.merge:             { tier: 0 }
+  cmdb.ci.split:             { tier: 0 }
+  software.normalize.map:    { tier: 0 }
+  asset.link_purchase:       { tier: 0 }
+  elp.recompute:             { tier: 0 }
+  evidence.assemble:         { tier: 0 }
+  custody.record_event:      { tier: 0 }
+
+  cmdb.ci.retire:            { tier: 1, grace_hours: 168 }
+  saas.seat.suspend:         { tier: 1, grace_hours: 168 }
+  hardware.stock.reserve:    { tier: 1, grace_hours: 72 }
+  recovery.chase.open:       { tier: 1, grace_hours: 48 }
+  renewal.draft:             { tier: 1, grace_hours: 120 }
+  provisioning.request.open: { tier: 1, grace_hours: 24 }
+
+  saas.seat.revoke:          { tier: 2 }
+  license.reclaim_paid:      { tier: 2 }
+  purchase.order.place:      { tier: 2 }
+  device.wipe:               { tier: 2 }
+  disposal.authorize:        { tier: 2 }
+  vendor.email.send:         { tier: 2 }
+
+  audit.response.submit:     { tier: 3 }
+  contract.sign:             { tier: 3 }
+  proposal.self_approve:     { tier: 3, hard_block: true }
+  ledger.mutate:             { tier: 3, hard_block: true }
+
+# Escalation composes, caps at T3, and may never de-escalate.
+escalation_rules:
+  - name: monetary
+    condition: payload.monetary_value_usd > 1000
+    effect: escalate_one_tier
+  - name: blast_radius
+    condition: len(payload.subject_ids) > 25
+    effect: escalate_one_tier
+  - name: contested_identity
+    condition: subject.identity_confidence < 0.80
+    effect: escalate_one_tier
+  - name: stale_evidence
+    condition: max_evidence_age_days > 30
+    effect: escalate_one_tier
+
+floors:
+  action_plane_min_identity_confidence: 0.70
