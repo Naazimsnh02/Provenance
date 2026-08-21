@@ -38,8 +38,8 @@ adjudicate.
 | Phase | Scope | State |
 |---|---|---|
 | 1A | Models, store, fact resolution, Firestore rules and indexes | ✅ built |
-| 1B | Action Broker, executors, rollback sweeper | ⏳ next |
-| 1C | Seed data (PRD §11) | ⏳ |
+| 1B | Action Broker, tier policy, executors, rollback sweeper | ✅ built |
+| 1C | Seed data (PRD §11) | ⏳ next |
 | 1D–1F | Resolver, Normalizer, Custody | ⏳ |
 | 1G | API + demo UI | ⏳ |
 | 1H | GEAP wiring, Cloud Run deploy, submission artifacts | ⏳ |
@@ -82,9 +82,13 @@ make emulator          # firebase emulators:start --only firestore, on :8085
 make test-emulator     # the same suite, FIRESTORE_EMULATOR_HOST=localhost:8085
 ```
 
-Both the Firebase and `gcloud` Firestore emulators require a **JDK 21+** on
-`PATH`. With an older JDK they refuse to start, and `make test` against the
-in-memory backend is the fallback.
+Requires a **JDK 21+** on `PATH` (both the Firebase and `gcloud` emulators
+refuse to start on anything older). `make test` against the in-memory backend is
+the fallback when no JDK is available.
+
+Run both. The in-memory backend keys documents off a path tuple and never walks
+the path, so it cannot catch a malformed Firestore reference — the emulator run
+has already caught one that the in-memory suite passed clean.
 
 ### Against a real Google Cloud project
 
@@ -153,6 +157,29 @@ not a deployment setting.
 | `NORMALIZER_MIN_CONFIDENCE` | `0.75` | Below, propose *with* a review flag — never assert silently |
 | `FACT_RECENCY_HALF_LIFE_DAYS` | `30` | Halving period in the fact resolution score |
 
+## How a proposal is decided
+
+```
+agent ──emit──▶ ActionBroker.submit()
+                  1. is the action kind in the tier table?      else REFUSED
+                  2. does the REGISTRY scope this agent for it? else REFUSED
+                  3. action plane: identity above the floor?    else REFUSED
+                  4. classify: base tier + escalation rules
+                  5. append a `proposed` ledger entry
+                  6. route ──┬── T0  execute now
+                             ├── T1  execute + grace window + rollback token
+                             ├── T2  AWAITING_APPROVAL + decision package
+                             └── T3  REFUSED — no execution path exists
+```
+
+The agent's own `risk_ceiling` and `allowed_action_kinds` are never read from
+the proposal. The broker looks the agent up in `agents/registry.py`, so a buggy
+or compromised agent cannot widen its own scope by asserting a wider one.
+
+A refusal is an outcome, not an exception: every rejected proposal gets a status
+and a ledger entry naming which check failed. Nothing is dropped, and the
+refusals are as demonstrable as the executions.
+
 ## How a fact resolves
 
 ```
@@ -183,6 +210,8 @@ pytest tests/test_config.py -q  # a single file
 | `test_fact_resolution.py` | 1A | recency beats stale precedence · superseded facts excluded but preserved · resolution is deterministic |
 | `test_ledger_append_only.py` | 1A | `LedgerStore` exposes no mutating method · replayed append raises · Firestore rules deny update/delete |
 | `test_deregistration_invariant.py` | 1A | `DISPOSED → DEREGISTERED` refused without a certificate, allowed with one |
+| `test_broker_policy.py` | 1B | tier from the table · escalation composes, caps at T3, never de-escalates · hard blocks always refused · the broker re-validates the agent · action plane blocked on contested identity · DRY_RUN writes nothing |
+| `test_rollback.py` | 1B | T1 rollback within the window restores state · settles after the deadline · an objection beats the clock · the sweep is idempotent |
 
 ## Documentation
 

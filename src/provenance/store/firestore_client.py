@@ -24,22 +24,30 @@ from provenance.store.backend import (
 )
 
 
-def _document(client: firestore.AsyncClient, path: tuple[str, ...]):
-    if len(path) < 2 or len(path) % 2 != 0:
-        raise ValueError(f"{path!r} is a collection path, not a document path")
+def _walk(client: firestore.AsyncClient, path: tuple[str, ...]):
+    """Alternate collection/document down the path.
+
+    Segments alternate strictly: even indices name collections, odd indices name
+    documents. Both callers share this so the two cannot drift apart — they did
+    once, and only the emulator caught it, because the in-memory backend keys off
+    the tuple and never walks the path at all.
+    """
     ref = client.collection(path[0])
     for index in range(1, len(path)):
         ref = ref.document(path[index]) if index % 2 else ref.collection(path[index])
     return ref
 
 
+def _document(client: firestore.AsyncClient, path: tuple[str, ...]):
+    if len(path) < 2 or len(path) % 2 != 0:
+        raise ValueError(f"{path!r} is a collection path, not a document path")
+    return _walk(client, path)
+
+
 def _collection(client: firestore.AsyncClient, path: tuple[str, ...]):
     if len(path) % 2 != 1:
         raise ValueError(f"{path!r} is a document path, not a collection path")
-    ref = client.collection(path[0])
-    for index in range(1, len(path)):
-        ref = ref.collection(path[index]) if index % 2 else ref.document(path[index])
-    return ref
+    return _walk(client, path)
 
 
 class FirestoreBackend:

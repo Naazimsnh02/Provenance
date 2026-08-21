@@ -27,11 +27,29 @@ from provenance.store.memory_backend import InMemoryBackend
 USE_EMULATOR = bool(os.environ.get("FIRESTORE_EMULATOR_HOST"))
 
 
+async def _wipe_emulator() -> None:
+    """Clear the emulator between tests.
+
+    The emulator keeps one database for the whole run, so without this a query
+    in one test sees documents another test wrote — which silently turns
+    assertions about query results into assertions about test ordering.
+    """
+    import httpx
+
+    host = os.environ["FIRESTORE_EMULATOR_HOST"]
+    project = os.environ.get("GOOGLE_CLOUD_PROJECT", "provenance-test")
+    url = f"http://{host}/emulator/v1/projects/{project}/databases/(default)/documents"
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        response = await client.delete(url)
+        response.raise_for_status()
+
+
 @pytest.fixture
 async def backend() -> AsyncIterator[DocumentBackend]:
     if USE_EMULATOR:
         from provenance.store.firestore_client import FirestoreBackend, build_client
 
+        await _wipe_emulator()
         impl: DocumentBackend = FirestoreBackend(build_client())
         yield impl
         await impl.close()
@@ -153,3 +171,87 @@ def certified_destruction():
         )
 
     return _build
+
+
+# --------------------------------------------------------------------------- #
+# Broker fixtures (phase 1B)
+# --------------------------------------------------------------------------- #
+
+
+@pytest.fixture
+def make_proposal():
+    """Build a proposal without repeating the mandatory fields every time."""
+
+    def _build(
+        action_kind: str = "cmdb.ci.merge",
+        agent_id: str = "resolver",
+        agent_version: str | None = None,
+        subject_type: SubjectType = SubjectType.ASSET,
+        subject_ids: list[str] | None = None,
+        payload: dict | None = None,
+        evidence: list[Evidence] | None = None,
+        confidence: float = 0.95,
+        rationale: str = "seeded by a test",
+        **kwargs,
+    ) -> Proposal:
+        from provenance.agents.registry import FLEET
+
+        if agent_version is None:
+            descriptor = FLEET.get(agent_id)
+            agent_version = descriptor.agent_version if descriptor else "1.0.0"
+        return Proposal(
+            agent_id=agent_id,
+            agent_version=agent_version,
+            action_kind=action_kind,
+            subject_type=subject_type,
+            subject_ids=subject_ids or ["ast_01"],
+            payload=payload or {},
+            evidence=evidence if evidence is not None else [
+                Evidence(kind="fact", ref="fact_01", summary="serial matches exactly"),
+                Evidence(kind="fact", ref="fact_02", summary="hardware UUID matches"),
+            ],
+            confidence=confidence,
+            rationale=rationale,
+            **kwargs,
+        )
+
+    return _build
+
+
+@pytest.fixture
+def classifier():
+    from provenance.broker import TierClassifier
+
+    return TierClassifier()
+
+
+def _settings(**overrides):
+    from provenance.config import Settings
+
+    return Settings(_env_file=None, **overrides)
+
+
+@pytest.fixture
+def broker_for(stores):
+    """Construct a broker with overrides. Defaults to DRY_RUN=true, as production does."""
+
+    def _build(dry_run: bool = True, **kwargs):
+        from provenance.broker import ActionBroker
+
+        settings = _settings(dry_run=dry_run)
+        return ActionBroker(stores, settings=settings, **kwargs)
+
+    return _build
+
+
+@pytest.fixture
+def broker(broker_for):
+    """DRY_RUN=true — classifies, routes and logs; writes nothing."""
+    return broker_for(dry_run=True)
+
+
+@pytest.fixture
+def live_broker(broker_for):
+    """DRY_RUN=false — the executors actually apply. Used wherever a test needs
+    to assert on the resulting state rather than on the routing decision."""
+    return broker_for(dry_run=False)
