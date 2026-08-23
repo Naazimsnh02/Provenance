@@ -227,6 +227,31 @@ class AssetRepository(Repository[Asset]):
             limit=limit,
         )
 
+    async def in_disposal_pipeline(self, limit: int | None = None) -> list[Asset]:
+        """Assets anywhere between collection and deregistration.
+
+        Both states, because a chain gap matters at two different moments and
+        `AWAITING_DISPOSAL` only covers the first. Before pickup, a gap means
+        the vendor should not be authorized. After `DISPOSED` and before
+        `DEREGISTERED`, a gap means the asset must not leave the register --
+        which is the moment the deregistration invariant fires. Auditing only
+        the first state would leave the second discoverable exclusively by
+        tripping over it.
+        """
+        return await self.query(
+            filters=[
+                (
+                    "lifecycle_state",
+                    "in",
+                    [
+                        AssetLifecycleState.AWAITING_DISPOSAL.value,
+                        AssetLifecycleState.DISPOSED.value,
+                    ],
+                )
+            ],
+            limit=limit,
+        )
+
     async def mark_contested(self, asset_id: str, confidence: float) -> Asset:
         """Flag identity as contested and drop the confidence.
 

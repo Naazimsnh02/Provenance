@@ -53,6 +53,12 @@ class CustodyTools:
     async def get_assets_awaiting_disposal(self) -> list[Asset]:
         return await self.stores.assets.awaiting_disposal()
 
+    async def get_assets_in_disposal_pipeline(self) -> list[Asset]:
+        """Everything between collection and deregistration -- what the
+        scheduled chain audit walks. See `AssetRepository.in_disposal_pipeline`
+        for why `AWAITING_DISPOSAL` alone is not enough."""
+        return await self.stores.assets.in_disposal_pipeline()
+
     async def get_custody_chain(self, asset_id: str) -> list[CustodyEvent]:
         return await self.stores.custody.for_asset(asset_id)
 

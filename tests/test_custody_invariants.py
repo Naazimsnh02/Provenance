@@ -225,3 +225,33 @@ async def test_deregistration_refused_and_logged_when_reached_through_the_agent(
 
     with pytest.raises(InvariantViolation):
         await stores.assets.transition_lifecycle(asset.asset_id, AssetLifecycleState.DEREGISTERED)
+
+
+async def test_the_scheduled_audit_covers_disposed_assets_not_only_awaiting(
+    stores, live_broker, custody_factory
+) -> None:
+    """The chain audit must walk the whole disposal pipeline.
+
+    A gap matters at two moments, and `AWAITING_DISPOSAL` only covers the
+    first. Once an asset is `DISPOSED` it is one transition from leaving the
+    register entirely, which is exactly when a missing `in_transit` is most
+    worth catching -- and it is the state the seeded broken chains are in.
+    An audit scoped to `AWAITING_DISPOSAL` alone finds none of them, and the
+    detector looks like it works because nothing ever asked it the question.
+    """
+    disposed = await stores.assets.put(
+        Asset(asset_id="ast_disposed_gap", lifecycle_state=AssetLifecycleState.DISPOSED)
+    )
+    # collected -> sanitized, skipping in_transit and received_by_vendor.
+    await stores.custody.put(custody_factory(disposed.asset_id, "collected", days_ago=20))
+    await stores.custody.put(custody_factory(disposed.asset_id, "sanitized", days_ago=15))
+
+    agent = CustodyAgent(stores, live_broker)
+    await agent.run(Trigger(kind="scheduled_sweep", payload={}))
+
+    gaps = agent.last_audit_gaps or {}
+    assert disposed.asset_id in gaps, (
+        "a DISPOSED asset with a broken chain must be caught by the scheduled audit"
+    )
+    missing = {step for gap in gaps[disposed.asset_id] for step in gap.missing}
+    assert {"in_transit", "received_by_vendor"} <= missing

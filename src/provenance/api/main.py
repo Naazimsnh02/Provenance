@@ -24,6 +24,7 @@ from provenance.api.routes_proposals import router as proposals_router
 from provenance.broker import ActionBroker, sweep_grace_windows
 from provenance.config import REPO_ROOT, get_settings
 from provenance.gateway import AgentGateway
+from provenance.observability.tracing import configure_tracing
 from provenance.store import Stores
 
 logger = logging.getLogger(__name__)
@@ -36,6 +37,11 @@ WEB_DIR = REPO_ROOT / "web"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
+
+    # Before the broker: the broker opens a span per proposal, and a span opened
+    # against the no-op provider stays non-recording for its whole life.
+    traced = configure_tracing(settings.google_cloud_project)
+
     stores = Stores.build(settings)
     broker = ActionBroker(stores, settings=settings)
     gateway = AgentGateway(stores, broker)
@@ -55,10 +61,11 @@ async def lifespan(app: FastAPI):
         logger.exception("agent registry publication failed; continuing")
 
     logger.info(
-        "provenance API up: store_backend=%s dry_run=%s model_armor=%s",
+        "provenance API up: store_backend=%s dry_run=%s model_armor=%s cloud_trace=%s",
         settings.store_backend,
         settings.dry_run,
         type(gateway.screener).__name__,
+        traced,
     )
     yield
     await stores.close()

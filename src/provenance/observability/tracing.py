@@ -12,6 +12,7 @@ proposal gets a correlatable identifier.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -20,10 +21,61 @@ from opentelemetry import trace
 
 from provenance.ids import new_id
 
+logger = logging.getLogger(__name__)
+
 TRACER_NAME = "provenance.broker"
 _INVALID_TRACE_ID = 0
 
 tracer = trace.get_tracer(TRACER_NAME)
+
+_configured = False
+
+
+def configure_tracing(project_id: str = "", service_name: str = "provenance") -> bool:
+    """Install a Cloud Trace exporter, so ledger trace ids are real trace ids.
+
+    Without this the OTel API hands back non-recording spans, the trace id is
+    all zeros, and the ledger falls back to a ULID. A ULID still correlates the
+    entries of one proposal to each other, which is why the fallback exists --
+    but it correlates them to *nothing in Cloud Trace*, and the audit
+    deliverable is the reasoning chain being followable months later from the
+    ledger entry alone. That only works if the id is the one Cloud Trace knows.
+
+    Returns whether an exporter was installed. Never raises: losing telemetry
+    must not lose the action, so a missing dependency or a bad credential
+    degrades to the ULID path rather than taking the process down.
+    """
+    global _configured
+    if _configured or not project_id:
+        return _configured
+
+    try:
+        from opentelemetry.exporter.cloud_trace import CloudTraceSpanExporter
+        from opentelemetry.sdk.resources import Resource
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
+        provider = TracerProvider(
+            resource=Resource.create({"service.name": service_name})
+        )
+        provider.add_span_processor(
+            BatchSpanProcessor(CloudTraceSpanExporter(project_id=project_id))
+        )
+        trace.set_tracer_provider(provider)
+
+        # Rebind: the module-level tracer was taken from the no-op provider at
+        # import time and would keep handing out non-recording spans otherwise.
+        global tracer
+        tracer = trace.get_tracer(TRACER_NAME)
+        _configured = True
+        logger.info("Cloud Trace exporter installed for project %s", project_id)
+    except Exception:  # noqa: BLE001
+        logger.warning(
+            "could not install the Cloud Trace exporter; ledger trace ids will "
+            "be ULIDs and will not join to Cloud Trace",
+            exc_info=True,
+        )
+    return _configured
 
 
 @dataclass

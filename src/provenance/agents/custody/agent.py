@@ -123,7 +123,7 @@ class CustodyAgent(BaseAgent):
     # --------------------------------------------------------------- audit
 
     async def _audit_awaiting_disposal(self) -> dict[str, list[ChainGap]]:
-        assets = await self._tools.get_assets_awaiting_disposal()
+        assets = await self._tools.get_assets_in_disposal_pipeline()
         report: dict[str, list[ChainGap]] = {}
         for asset in assets:
             gaps = await self._tools.find_chain_gaps(asset.asset_id)

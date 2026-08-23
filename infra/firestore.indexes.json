@@ -76,6 +76,70 @@
       ]
     },
     {
+      "//": "Resolver's `get_lifecycle_history` — every proposal touching one asset, oldest first (`resolver/tools.py`). An array-contains filter still needs a composite index once it is combined with an order-by.",
+      "collectionGroup": "proposals",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "subject_ids", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "created_at", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "//": "`ProposalRepository.by_status` without a tier filter — the UI's unfiltered queue. The three-field index above leads with status+assigned_tier, which this query does not constrain past status.",
+      "collectionGroup": "proposals",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "//": "`ProposalRepository.objected` — T1 proposals objected to inside their window, picked up by the sweeper.",
+      "collectionGroup": "proposals",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "objection_registered", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "//": "`LedgerStore.query` filtered by action kind — the ledger view's action filter.",
+      "collectionGroup": "ledger",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "action_kind", "order": "ASCENDING" },
+        { "fieldPath": "ts", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "//": "`LedgerStore.query` filtered by both agent and action kind.",
+      "collectionGroup": "ledger",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "agent_id", "order": "ASCENDING" },
+        { "fieldPath": "action_kind", "order": "ASCENDING" },
+        { "fieldPath": "ts", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "//": "Resolver's blocking pass: candidates sharing a MAC address.",
+      "collectionGroup": "assets",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "mac_addresses", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "//": "Normalizer's alias lookup: titles carrying a given alias.",
+      "collectionGroup": "software_titles",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "aliases", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
       "//": "Every current fact for one asset, newest first — `get_facts(asset_id, attribute=None, include_superseded=False)`. The attribute-scoped index above does NOT satisfy this: Firestore will not use a composite index whose leading field the query does not constrain. Resolver takes this path on every candidate pair, so it is the hottest fact read in the fleet, not an edge case.",
       "collectionGroup": "facts",
       "queryScope": "COLLECTION",
