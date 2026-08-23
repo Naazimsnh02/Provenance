@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Provenance — Decision Ledger</title>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --panel: #12151c;
+    --panel-2: #171b24;
+    --border: #262b36;
+    --text: #e6e9ef;
+    --muted: #8b93a3;
+    --accent: #5b9dff;
+    --t0: #3ecf8e;
+    --t1: #e6c15c;
+    --t2: #ff9f5b;
+    --t3: #ff5b6e;
+    --danger: #ff5b6e;
+    --ok: #3ecf8e;
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    background: rgba(11,13,18,0.92);
+    backdrop-filter: blur(6px);
+    z-index: 10;
+  }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: 0.02em; }
+  header h1 span { color: var(--muted); font-weight: 400; }
+  .authbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .authbar input {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    width: 190px;
+  }
+  .authbar label { font-size: 11px; color: var(--muted); margin-right: -4px; }
+  button {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #06111f; font-weight: 600; }
+  button.danger { border-color: var(--danger); color: var(--danger); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  main {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 20px 24px 60px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  section.wide { grid-column: 1 / -1; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .card h2 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin: 0 0 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .fleet-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12.5px;
+  }
+  .fleet-row:last-child { border-bottom: none; }
+  .fleet-name { font-family: var(--mono); }
+  .badge {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 100px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 600;
+  }
+  .badge.built { background: rgba(62,207,142,0.15); color: var(--t0); }
+  .badge.stub { background: rgba(139,147,163,0.15); color: var(--muted); }
+  .badge.plane-data { background: rgba(91,157,255,0.15); color: var(--accent); }
+  .badge.plane-action { background: rgba(255,159,91,0.15); color: var(--t2); }
+  .badge.plane-governance { background: rgba(255,91,110,0.15); color: var(--t3); }
+  .tier-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 5px;
+  }
+  .tier-0 { background: rgba(62,207,142,0.15); color: var(--t0); }
+  .tier-1 { background: rgba(230,193,92,0.15); color: var(--t1); }
+  .tier-2 { background: rgba(255,159,91,0.15); color: var(--t2); }
+  .tier-3 { background: rgba(255,91,110,0.15); color: var(--t3); }
+  .funnel-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 10px;
+  }
+  .funnel-stat { background: var(--panel-2); border-radius: 8px; padding: 10px; text-align: center; }
+  .funnel-stat .n { font-family: var(--mono); font-size: 20px; font-weight: 700; }
+  .funnel-stat .l { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
+  .funnel-stat.warn .n { color: var(--t2); }
+  .proposal {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    background: var(--panel-2);
+  }
+  .proposal .top-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .proposal .action { font-family: var(--mono); font-weight: 600; font-size: 12.5px; }
+  .proposal .status { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .proposal .rationale { margin-top: 6px; color: var(--muted); font-size: 12px; }
+  .proposal .actions { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .countdown { font-family: var(--mono); font-size: 11px; color: var(--t1); }
+  .countdown.expired { color: var(--danger); }
+  .empty { color: var(--muted); font-size: 12px; padding: 12px 0; text-align: center; }
+  .ledger-entry {
+    border-bottom: 1px solid var(--border);
+    padding: 9px 0;
+    font-size: 12.5px;
+  }
+  .ledger-entry:last-child { border-bottom: none; }
+  .ledger-entry .head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    cursor: pointer;
+    flex-wrap: wrap;
+  }
+  .ledger-entry .ts { color: var(--muted); font-family: var(--mono); font-size: 10.5px; }
+  .ledger-entry .outcome { font-family: var(--mono); font-weight: 700; font-size: 11px; }
+  .outcome-executed, .outcome-approved, .outcome-settled { color: var(--ok); }
+  .outcome-refused, .outcome-failed, .outcome-rejected { color: var(--danger); }
+  .outcome-rolled_back { color: var(--t2); }
+  .outcome-proposed { color: var(--accent); }
+  .ledger-entry .agent { color: var(--muted); }
+  .ledger-entry .trace {
+    display: none;
+    margin-top: 6px;
+    padding: 8px 10px;
+    background: var(--bg);
+    border-radius: 6px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    white-space: pre-wrap;
+  }
+  .ledger-entry.open .trace { display: block; }
+  .filters { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .filters select, .filters input {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 11.5px;
+  }
+  .scroll { max-height: 520px; overflow-y: auto; padding-right: 4px; }
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    max-width: 360px;
+    z-index: 50;
+  }
+  .toast.err { border-color: var(--danger); color: var(--danger); }
+  .muted { color: var(--muted); }
+  .small { font-size: 11px; }
+  .disposal-gap { color: var(--t2); font-family: var(--mono); font-size: 11.5px; padding: 4px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Provenance <span>— the reconciliation residual, governed</span></h1>
+  <div class="authbar">
+    <label>API key</label>
+    <input id="apiKey" type="password" placeholder="X-API-Key (optional)" />
+    <label>Principal</label>
+    <input id="principal" type="text" placeholder="you@acme.example" />
+    <button id="refreshBtn">Refresh</button>
+  </div>
+</header>
+
+<main>
+  <section class="card wide">
+    <h2>Fleet <span class="small muted" id="fleetSummary"></span></h2>
+    <div id="fleet"></div>
+  </section>
+
+  <section class="card wide" id="funnelCard" style="display:none">
+    <h2>Resolver / Normalizer funnel <span class="small muted">candidates → blocked → deterministic → residual → human queue</span></h2>
+    <div class="funnel-grid" id="funnelGrid"></div>
+  </section>
+
+  <section class="card">
+    <h2>Proposal queue</h2>
+    <div class="filters">
+      <select id="tierFilter">
+        <option value="">all tiers</option>
+        <option value="0">T0</option>
+        <option value="1">T1</option>
+        <option value="2">T2</option>
+        <option value="3">T3</option>
+      </select>
+      <select id="statusFilter">
+        <option value="">all statuses</option>
+        <option value="pending">pending</option>
+        <option value="auto_executed">auto_executed (T1 window open)</option>
+        <option value="awaiting_approval">awaiting_approval (T2 gate)</option>
+        <option value="executed">executed</option>
+        <option value="approved">approved</option>
+        <option value="rejected">rejected</option>
+        <option value="rolled_back">rolled_back</option>
+        <option value="refused">refused</option>
+        <option value="failed">failed</option>
+      </select>
+    </div>
+    <div class="scroll" id="proposals"><div class="empty">Refresh to load proposals.</div></div>
+  </section>
+
+  <section class="card">
+    <h2>Decision ledger <span class="small muted">reasoning trace, expandable</span></h2>
+    <div class="filters">
+      <input id="ledgerAgent" placeholder="agent_id" />
+      <input id="ledgerAction" placeholder="action_kind" />
+    </div>
+    <div class="scroll" id="ledger"><div class="empty">Refresh to load the ledger.</div></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+function authHeaders(extra) {
+  const h = Object.assign({}, extra || {});
+  const key = $('apiKey').value.trim();
+  if (key) h['X-API-Key'] = key;
+  return h;
+}
+
+function principalHeaders() {
+  const h = authHeaders({});
+  const p = $('principal').value.trim();
+  if (p) h['X-Principal'] = p;
+  return h;
+}
+
+['apiKey', 'principal'].forEach((id) => {
+  const saved = localStorage.getItem('provenance_' + id);
+  if (saved) $(id).value = saved;
+  $(id).addEventListener('change', () => localStorage.setItem('provenance_' + id, $(id).value));
+});
+
+function toast(msg, isErr) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (isErr ? ' err' : '');
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 4500);
+}
+
+async function api(path, opts) {
+  const res = await fetch(path, Object.assign({ headers: authHeaders({ 'Content-Type': 'application/json' }) }, opts || {}));
+  let body = null;
+  try { body = await res.json(); } catch (e) { /* no body */ }
+  if (!res.ok) {
+    const detail = (body && body.detail) ? body.detail : res.statusText;
+    throw new Error(`${res.status}: ${detail}`);
+  }
+  return body;
+}
+
+// ---------------------------------------------------------------- fleet ---
+
+async function loadFleet() {
+  try {
+    const agents = await api('/api/agents');
+    const built = agents.filter((a) => a.build_state === 'built').length;
+    $('fleetSummary').textContent = `${built} built / ${agents.length} total — the other ${agents.length - built} are specified, not faked`;
+    $('fleet').innerHTML = agents.map((a) => `
+      <div class="fleet-row">
+        <div>
+          <span class="fleet-name">${a.agent_id}</span>
+          <span class="badge plane-${a.plane}">${a.plane}</span>
+          <span class="badge ${a.build_state}">${a.build_state}</span>
+          <span class="muted">— ${a.summary}</span>
+        </div>
+        <div>
+          ${a.build_state === 'built'
+            ? `<button data-run="${a.agent_id}">Run</button>`
+            : `<span class="small muted">not built</span>`}
+        </div>
+      </div>
+    `).join('');
+    $('fleet').querySelectorAll('[data-run]').forEach((btn) => {
+      btn.addEventListener('click', () => runAgent(btn.getAttribute('data-run')));
+    });
+  } catch (e) {
+    toast('fleet: ' + e.message, true);
+  }
+}
+
+async function runAgent(agentId) {
+  try {
+    toast(`running ${agentId}…`);
+    const result = await api(`/api/agents/${agentId}/run`, { method: 'POST', body: JSON.stringify({}) });
+    toast(`${agentId}: ${result.proposals.length} proposal(s) emitted`);
+    if (result.funnel) renderFunnel(agentId, result.funnel);
+    if (result.custody_chain_gaps) renderCustodyGaps(result.custody_chain_gaps);
+    await Promise.all([loadProposals(), loadLedger()]);
+  } catch (e) {
+    toast(`${agentId} run failed: ${e.message}`, true);
+  }
+}
+
+function renderFunnel(agentId, f) {
+  $('funnelCard').style.display = '';
+  const rows = Object.entries(f).filter(([k]) => k !== 'llm_residual_ratio');
+  const ratio = f.llm_residual_ratio;
+  let html = rows.map(([k, v]) => `
+    <div class="funnel-stat"><div class="n">${v}</div><div class="l">${k.replace(/_/g, ' ')}</div></div>
+  `).join('');
+  if (ratio !== undefined) {
+    const pct = (ratio * 100).toFixed(1);
+    html += `<div class="funnel-stat ${ratio > 0.15 ? 'warn' : ''}"><div class="n">${pct}%</div><div class="l">reached the LLM (≤15% budget)</div></div>`;
+  }
+  $('funnelGrid').innerHTML = `<div class="small muted" style="grid-column:1/-1;margin-bottom:4px">${agentId}, last run</div>` + html;
+}
+
+function renderCustodyGaps(gaps) {
+  const ids = Object.keys(gaps);
+  if (!ids.length) { toast('custody audit: no broken chains found'); return; }
+  const lines = ids.map((assetId) => {
+    const g = gaps[assetId];
+    return g.map((gap) => `${assetId}: gap between ${gap.after} → ${gap.before} (missing ${gap.missing.join(', ')})`).join('\n');
+  }).join('\n');
+  toast(`custody audit: ${ids.length} broken chain(s) detected`, true);
+  console.log(lines);
+}
+
+// ------------------------------------------------------------ proposals ---
+
+function tierPill(tier) {
+  if (tier === null || tier === undefined) return '<span class="tier-pill">T?</span>';
+  return `<span class="tier-pill tier-${tier}">T${tier}</span>`;
+}
+
+function countdown(deadline) {
+  const el = document.createElement('span');
+  el.className = 'countdown';
+  function tick() {
+    const ms = new Date(deadline).getTime() - Date.now();
+    if (ms <= 0) { el.textContent = 'grace window closed — awaiting sweep'; el.classList.add('expired'); return; }
+    const h = Math.floor(ms / 3600000);
+    const m = Math.floor((ms % 3600000) / 60000);
+    const s = Math.floor((ms % 60000) / 1000);
+    el.textContent = `objectable for ${h}h ${m}m ${s}s`;
+    requestAnimationFrame(() => setTimeout(tick, 1000));
+  }
+  tick();
+  return el;
+}
+
+async function loadProposals() {
+  const params = new URLSearchParams();
+  const tier = $('tierFilter').value;
+  const status = $('statusFilter').value;
+  if (tier) params.set('tier', tier);
+  if (status) params.set('status', status);
+  params.set('limit', '100');
+  try {
+    const proposals = await api('/api/proposals?' + params.toString());
+    const root = $('proposals');
+    if (!proposals.length) { root.innerHTML = '<div class="empty">No proposals match this filter.</div>'; return; }
+    root.innerHTML = '';
+    proposals.forEach((p) => {
+      const div = document.createElement('div');
+      div.className = 'proposal';
+      div.innerHTML = `
+        <div class="top-row">
+          ${tierPill(p.assigned_tier)}
+          <span class="action">${p.action_kind}</span>
+          <span class="status">${p.status}</span>
+          <span class="small muted">${p.agent_id} · confidence ${p.confidence.toFixed(2)}</span>
+        </div>
+        <div class="rationale">${p.rationale}</div>
+      `;
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+
+      if (p.status === 'awaiting_approval') {
+        const approveBtn = document.createElement('button');
+        approveBtn.className = 'primary';
+        approveBtn.textContent = 'Approve';
+        approveBtn.onclick = () => decide(p.proposal_id, 'approve');
+        const rejectBtn = document.createElement('button');
+        rejectBtn.className = 'danger';
+        rejectBtn.textContent = 'Reject';
+        rejectBtn.onclick = () => decide(p.proposal_id, 'reject');
+        actions.append(approveBtn, rejectBtn);
+      }
+      if (p.status === 'auto_executed' && p.grace_deadline) {
+        actions.appendChild(countdown(p.grace_deadline));
+        const objectBtn = document.createElement('button');
+        objectBtn.className = 'danger';
+        objectBtn.textContent = 'Object (rollback now)';
+        objectBtn.onclick = () => decide(p.proposal_id, 'object');
+        actions.appendChild(objectBtn);
+      }
+      if (p.failure_reason) {
+        const reason = document.createElement('div');
+        reason.className = 'small muted';
+        reason.style.marginTop = '4px';
+        reason.textContent = p.failure_reason;
+        div.appendChild(reason);
+      }
+      div.appendChild(actions);
+      root.appendChild(div);
+    });
+  } catch (e) {
+    toast('proposals: ' + e.message, true);
+  }
+}
+
+async function decide(proposalId, verb) {
+  try {
+    await api(`/api/proposals/${proposalId}/${verb}`, {
+      method: 'POST',
+      headers: principalHeaders(),
+      body: JSON.stringify({ reason: '' }),
+    });
+    toast(`${verb} recorded`);
+    await Promise.all([loadProposals(), loadLedger()]);
+  } catch (e) {
+    toast(`${verb} failed: ${e.message}`, true);
+  }
+}
+
+// --------------------------------------------------------------- ledger ---
+
+async function loadLedger() {
+  const params = new URLSearchParams();
+  const agent = $('ledgerAgent').value.trim();
+  const action = $('ledgerAction').value.trim();
+  if (agent) params.set('agent_id', agent);
+  if (action) params.set('action_kind', action);
+  params.set('limit', '200');
+  try {
+    const entries = await api('/api/ledger?' + params.toString());
+    const root = $('ledger');
+    if (!entries.length) { root.innerHTML = '<div class="empty">No ledger entries yet — run an agent.</div>'; return; }
+    root.innerHTML = '';
+    entries.forEach((e) => {
+      const div = document.createElement('div');
+      div.className = 'ledger-entry';
+      div.innerHTML = `
+        <div class="head">
+          <span class="ts">${new Date(e.ts).toLocaleString()}</span>
+          ${tierPill(e.tier)}
+          <span class="outcome outcome-${e.outcome}">${e.outcome}</span>
+          <span class="action">${e.action_kind}</span>
+          <span class="agent">${e.actor}</span>
+        </div>
+        <div class="trace">${e.reasoning_trace}\n\ntrace: ${e.otel_trace_id || 'n/a'}${e.before_state ? '\nbefore: ' + JSON.stringify(e.before_state) : ''}${e.after_state ? '\nafter: ' + JSON.stringify(e.after_state) : ''}</div>
+      `;
+      div.querySelector('.head').addEventListener('click', () => div.classList.toggle('open'));
+      root.appendChild(div);
+    });
+  } catch (e) {
+    toast('ledger: ' + e.message, true);
+  }
+}
+
+// --------------------------------------------------------------- wiring ---
+
+$('refreshBtn').addEventListener('click', refreshAll);
+$('tierFilter').addEventListener('change', loadProposals);
+$('statusFilter').addEventListener('change', loadProposals);
+$('ledgerAgent').addEventListener('change', loadLedger);
+$('ledgerAction').addEventListener('change', loadLedger);
+
+async function refreshAll() {
+  await Promise.all([loadFleet(), loadProposals(), loadLedger()]);
+}
+
+refreshAll();
+setInterval(() => { loadProposals(); loadLedger(); }, 20000);
+</script>
+</body>
+</html>

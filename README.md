@@ -39,10 +39,10 @@ adjudicate.
 |---|---|---|
 | 1A | Models, store, fact resolution, Firestore rules and indexes | ✅ built |
 | 1B | Action Broker, tier policy, executors, rollback sweeper | ✅ built |
-| 1C | Seed data (PRD §11) | ⏳ next |
-| 1D–1F | Resolver, Normalizer, Custody | ⏳ |
-| 1G | API + demo UI | ⏳ |
-| 1H | GEAP wiring, Cloud Run deploy, submission artifacts | ⏳ |
+| 1C | Seed data (PRD §11) | ✅ built |
+| 1D–1F | Resolver, Normalizer, Custody | ✅ built |
+| 1G | API + demo UI | ✅ built |
+| 1H | GEAP wiring, Cloud Run deploy, submission artifacts | ⏳ next |
 
 **Phase 1 fleet scope:** Resolver, Normalizer and Custody, plus the broker, the
 ledger, the API and the UI.
@@ -109,6 +109,11 @@ make seed       # phase 1C
 make run        # http://localhost:8080  (phase 1G)
 ```
 
+Open `http://localhost:8080/` for the demo UI (the fleet, the proposal queue by
+tier, the ledger with expandable reasoning traces) or `http://localhost:8080/docs`
+for the generated OpenAPI explorer. See **API and demo UI** below for the two
+auth headers the UI's top bar asks for.
+
 ### Deploy to Cloud Run
 
 ```bash
@@ -134,11 +139,13 @@ src/provenance/
   store/           backend protocol · Firestore + in-memory impls ·
                    repositories · ledger_store (append only) · resolution
   broker/          policy · broker · executor · executors/ · rollback
-  agents/          base + eight agent packages
-  api/             FastAPI routes
+  agents/          base + eight agent packages (resolver, normalizer, custody
+                   built; position, lifecycle, steward, renewal, attestor stub)
+  api/             main · deps (auth) · routes_proposals · routes_ledger ·
+                   routes_agents · routes_attestor
   seed/            synthetic estate generator
 tests/
-web/               single-page demo UI
+web/               single-page demo UI (fleet, proposal queue, ledger)
 ```
 
 ## Configuration
@@ -180,6 +187,37 @@ A refusal is an outcome, not an exception: every rejected proposal gets a status
 and a ledger entry naming which check failed. Nothing is dropped, and the
 refusals are as demonstrable as the executions.
 
+## API and demo UI
+
+`src/provenance/api/main.py` runs the full PRD §9 surface on FastAPI, and
+mounts `web/index.html` — a single page, no build step — at the root URL.
+
+| Route | Purpose |
+|---|---|
+| `GET /healthz` | liveness |
+| `GET /api/agents` · `POST /api/agents/{agent_id}/run` | the published registry · manual trigger (built agents only; stubs answer 501 by name) |
+| `GET /api/proposals` · `GET /api/proposals/{id}` | the queue, filterable by `status`/`tier`/`agent_id` |
+| `POST /api/proposals/{id}/approve` \| `/reject` \| `/object` | the T2 gate and the T1 rollback trigger |
+| `GET /api/ledger` | the decision ledger, filterable by `agent_id`/`action_kind`/`since`/`until` |
+| `GET /api/assets/{id}` · `/facts` · `/custody` · `GET /api/elp` | resolved asset state, its fact provenance, its custody chain, ELP (empty until Position ships) |
+| `POST /internal/sweep/grace` | the 15-minute rollback sweeper (Cloud Scheduler in prod) |
+| `POST /internal/ingest/{source}` · `POST\|GET /api/attestor/packs...` | registered per PRD §9, answer 501 by name — connectors and Attestor are Phase 2 |
+
+**Two headers, and why they exist rather than being read from a body:**
+
+- `X-API-Key` — gates the whole surface when `API_KEY` is set in `.env` (the
+  1G cut-line: "secure the public Cloud Run URL... so stray traffic cannot
+  drain credits"). Empty by default for local dev.
+- `X-Principal` — the authenticated human approving/rejecting/objecting to a
+  proposal. This build sits behind no IAP/OIDC identity provider, so the
+  header stands in for "the authenticated request context" PRD §9 requires;
+  a production deployment behind Cloud Run IAM or Identity-Aware Proxy would
+  swap `api/deps.py::require_principal` for one reading the platform-verified
+  identity instead. Either way, no request body schema declares an
+  `approver_principal` field — see `test_sod_enforcement.py`.
+
+The demo UI's top bar asks for both and remembers them in `localStorage`.
+
 ## How a fact resolves
 
 ```
@@ -212,6 +250,10 @@ pytest tests/test_config.py -q  # a single file
 | `test_deregistration_invariant.py` | 1A | `DISPOSED → DEREGISTERED` refused without a certificate, allowed with one |
 | `test_broker_policy.py` | 1B | tier from the table · escalation composes, caps at T3, never de-escalates · hard blocks always refused · the broker re-validates the agent · action plane blocked on contested identity · DRY_RUN writes nothing |
 | `test_rollback.py` | 1B | T1 rollback within the window restores state · settles after the deadline · an objection beats the clock · the sweep is idempotent |
+| `test_resolver_matching.py` | 1D | exact serial bypasses the LLM · blocking reduces the candidate set · four-source variants resolve to one asset · similar hostnames stay separate · reimaged devices merge on serial |
+| `test_normalizer.py` | 1E | exact alias and normalized-string hits never reach the model · sub-0.75 confidence always carries a review flag · OS components excluded from entitlement scope |
+| `test_custody_invariants.py` | 1F | deregistration refused without a certificate, allowed with one · a broken chain is detected and reported |
+| `test_sod_enforcement.py` | 1G | an agent cannot approve its own proposal, at the API layer · the approver principal comes from `X-Principal`, never the body · `LedgerStore` exposes no mutating method |
 
 ## Documentation
 

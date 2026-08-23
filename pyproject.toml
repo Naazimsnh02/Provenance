@@ -53,3 +53,8 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.ruff.lint.per-file-ignores]
+# FastAPI's Depends()/Query() in argument defaults is the framework's own
+# idiom, not the mutable-default-argument bug B008 exists to catch.
+"src/provenance/api/*" = ["B008"]
