@@ -27,6 +27,7 @@ from fastapi import Header, HTTPException, Request, status
 
 from provenance.broker import ActionBroker
 from provenance.config import Settings
+from provenance.gateway import AgentGateway
 from provenance.store import Stores
 
 
@@ -36,6 +37,13 @@ def get_stores(request: Request) -> Stores:
 
 def get_broker(request: Request) -> ActionBroker:
     return request.app.state.broker
+
+
+def get_gateway(request: Request) -> AgentGateway:
+    """The Agent Gateway. Agents are handed this rather than the broker or a
+    raw `Stores`, so a route cannot accidentally construct an agent with an
+    unscoped write path."""
+    return request.app.state.gateway
 
 
 def get_app_settings(request: Request) -> Settings:

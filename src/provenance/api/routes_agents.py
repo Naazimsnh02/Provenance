@@ -20,8 +20,8 @@ from provenance.agents.custody.agent import CustodyAgent
 from provenance.agents.normalizer.agent import NormalizerAgent
 from provenance.agents.registry import FLEET, registry_entries
 from provenance.agents.resolver.agent import ResolverAgent
-from provenance.api.deps import get_broker, get_stores
-from provenance.broker import ActionBroker
+from provenance.api.deps import get_gateway, get_stores
+from provenance.gateway import AgentGateway
 from provenance.models.proposals import Proposal
 from provenance.store import Stores
 
@@ -64,7 +64,7 @@ async def run_agent(
     agent_id: str,
     body: RunRequest = RunRequest(),
     stores: Stores = Depends(get_stores),
-    broker: ActionBroker = Depends(get_broker),
+    gateway: AgentGateway = Depends(get_gateway),
 ) -> RunResponse:
     descriptor = FLEET.get(agent_id)
     if descriptor is None:
@@ -78,7 +78,9 @@ async def run_agent(
             "built in Phase 1 -- registered as a stub, not faked",
         )
 
-    agent = agent_cls(stores, broker)
+    # The gateway, not the broker: the agent then reads through its scoped
+    # stores and has no unscoped write path to reach for.
+    agent = agent_cls(stores, gateway)
     proposals = await agent.run(Trigger(kind=body.trigger_kind, payload=body.payload))
 
     funnel = None

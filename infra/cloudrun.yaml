@@ -1,0 +1,101 @@
+# Cloud Run service, declaratively. PRD §10.
+#
+# `infra/cloudbuild.yaml` deploys with the equivalent gcloud flags; this file is
+# the reviewable statement of the same shape -- what the service is *supposed*
+# to be, in one place a reader can diff against reality:
+#
+#     gcloud run services describe provenance --region us-central1 --format yaml
+#
+# Apply it directly with:
+#     gcloud run services replace infra/cloudrun.yaml --region us-central1
+#
+# Substitute PROJECT_ID and IMAGE_TAG before applying.
+
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: provenance
+  labels:
+    cloud.googleapis.com/location: us-central1
+  annotations:
+    run.googleapis.com/ingress: all
+    # Not `--allow-unauthenticated`: the invoker binding is granted explicitly.
+    # A public URL in front of a Gemini-backed agent is an unmetered bill.
+    run.googleapis.com/launch-stage: GA
+spec:
+  template:
+    metadata:
+      annotations:
+        # min 0: the demo estate is synthetic and the fleet is trigger-driven,
+        # so paying for a warm instance between runs buys nothing. The cold
+        # start costs a few seconds on the first request of the demo, which is
+        # the right trade for a hackathon budget.
+        autoscaling.knative.dev/minScale: "0"
+        # max 4 is the actual cost ceiling. Cloud Run will scale to 100 by
+        # default, and an unbounded fan-out of Gemini-calling instances is the
+        # single most expensive mistake available here.
+        autoscaling.knative.dev/maxScale: "4"
+        run.googleapis.com/cpu-throttling: "true"
+        run.googleapis.com/startup-cpu-boost: "true"
+    spec:
+      # Serial per instance rather than the default 80. The grace-window sweeper
+      # and the agent runs are stateful enough that bounded concurrency makes
+      # behaviour reproducible during a live demo.
+      containerConcurrency: 40
+      timeoutSeconds: 300
+      serviceAccountName: provenance-run@PROJECT_ID.iam.gserviceaccount.com
+      containers:
+        - image: us-central1-docker.pkg.dev/PROJECT_ID/provenance/provenance:IMAGE_TAG
+          ports:
+            - name: http1
+              containerPort: 8080
+          env:
+            - name: PROVENANCE_ROOT
+              value: /app
+            - name: GOOGLE_CLOUD_PROJECT
+              value: PROJECT_ID
+            # `global`, not the run region: the Gemini 3.x models are served
+            # from the global endpoint and 404 in us-central1.
+            - name: GOOGLE_CLOUD_LOCATION
+              value: global
+            - name: GOOGLE_GENAI_USE_VERTEXAI
+              value: "true"
+            - name: STORE_BACKEND
+              value: firestore
+            # The switch that makes a pilot against production data safe. The
+            # broker still classifies, routes and writes the ledger; no executor
+            # writes to the world. Leave it on unless someone has decided
+            # otherwise on purpose.
+            - name: DRY_RUN
+              value: "true"
+            - name: MODEL_ARMOR_ENABLED
+              value: "true"
+            - name: MODEL_ARMOR_TEMPLATE
+              value: provenance-untrusted-content
+            # Model Armor is regional and has no global endpoint.
+            - name: MODEL_ARMOR_LOCATION
+              value: us-central1
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: provenance-api-key
+                  key: latest
+          resources:
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          # /livez, not /healthz: Cloud Run's frontend answers /healthz itself
+          # and the request never reaches the container.
+          startupProbe:
+            httpGet:
+              path: /livez
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /livez
+            periodSeconds: 30
+  traffic:
+    - percent: 100
+      latestRevision: true

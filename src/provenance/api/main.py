@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,12 +22,14 @@ from provenance.api.routes_attestor import router as attestor_router
 from provenance.api.routes_ledger import router as ledger_router
 from provenance.api.routes_proposals import router as proposals_router
 from provenance.broker import ActionBroker, sweep_grace_windows
-from provenance.config import get_settings
+from provenance.config import REPO_ROOT, get_settings
+from provenance.gateway import AgentGateway
 from provenance.store import Stores
 
 logger = logging.getLogger(__name__)
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+# Shared with `config.py` so the wheel/container layout is resolved in exactly
+# one place -- two answers to "where is the repo root" is one too many.
 WEB_DIR = REPO_ROOT / "web"
 
 
@@ -37,13 +38,27 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     stores = Stores.build(settings)
     broker = ActionBroker(stores, settings=settings)
+    gateway = AgentGateway(stores, broker)
     app.state.settings = settings
     app.state.stores = stores
     app.state.broker = broker
+    app.state.gateway = gateway
+
+    # Publishing the registry makes the fleet discoverable from the data rather
+    # than only from a Python import -- including the five stubs. A publish
+    # failure must not take the API down: the registry in `agents/registry.py`
+    # is the authority the broker actually reads, and this is its projection.
+    try:
+        published = await gateway.publish_registry()
+        logger.info("published %d agent registry entries", published)
+    except Exception:  # noqa: BLE001
+        logger.exception("agent registry publication failed; continuing")
+
     logger.info(
-        "provenance API up: store_backend=%s dry_run=%s",
+        "provenance API up: store_backend=%s dry_run=%s model_armor=%s",
         settings.store_backend,
         settings.dry_run,
+        type(gateway.screener).__name__,
     )
     yield
     await stores.close()
@@ -64,6 +79,24 @@ app.add_middleware(
 
 @app.get("/healthz")
 async def healthz() -> dict[str, str]:
+    """Liveness. PRD §9 names this path, so it stays.
+
+    Note that it is **not reachable on Cloud Run**: the Google Front End answers
+    `/healthz` itself and the request never arrives at the container (verified
+    against the deployed service -- `/healthz/`, `/readyz` and every other path
+    reach the app and log; `/healthz` alone does not). Use `/livez` for any
+    probe or uptime check that runs against the deployed URL.
+    """
+    return {"status": "ok"}
+
+
+@app.get("/livez")
+async def livez() -> dict[str, str]:
+    """The same check on a path Cloud Run's frontend does not intercept.
+
+    Deliberately outside `/api`, so it needs no API key: a liveness probe that
+    requires a shared secret fails for the wrong reason when the secret rotates.
+    """
     return {"status": "ok"}
 
 

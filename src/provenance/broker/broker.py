@@ -124,11 +124,33 @@ class ActionBroker:
         self._stores = stores
         self._settings = settings or get_settings()
         self._classifier = classifier or TierClassifier()
-        self._executors = (
-            executors if executors is not None else build_registry(stores, self._settings)
-        )
+        #: An explicit registry (tests, fakes) is used as given. Otherwise the
+        #: broker builds one registry *per agent*, over that agent's scoped
+        #: stores, so Agent Identity is enforced on the write itself.
+        self._injected_executors = executors
+        self._executors_by_agent: dict[str, dict[str, ActionExecutor]] = {}
         self._notifier = notifier or LoggingNotifier()
         self._fleet = fleet if fleet is not None else FLEET
+
+    def _executors_for(self, agent_id: str) -> dict[str, ActionExecutor]:
+        """The executor registry an agent's proposals are run through.
+
+        Built over `scoped_stores(...)` so an executor acting for Normalizer
+        physically cannot write `entitlements`, regardless of what the executor
+        code tries to do. The scoping is on the backend, not on the executor,
+        so a new executor added later inherits it without knowing it exists.
+        """
+        if self._injected_executors is not None:
+            return self._injected_executors
+        if agent_id not in self._executors_by_agent:
+            from provenance.gateway.identity import scoped_stores
+
+            descriptor = self._fleet.get(agent_id)
+            stores = (
+                scoped_stores(self._stores, descriptor) if descriptor is not None else self._stores
+            )
+            self._executors_by_agent[agent_id] = build_registry(stores, self._settings)
+        return self._executors_by_agent[agent_id]
 
     # ----------------------------------------------------------------- submit
 
@@ -236,9 +258,7 @@ class ActionBroker:
 
     # ------------------------------------------------------------------ route
 
-    async def _route(
-        self, p: Proposal, decision: TierDecision, trace_id: str
-    ) -> Proposal:
+    async def _route(self, p: Proposal, decision: TierDecision, trace_id: str) -> Proposal:
         tier = decision.final_tier
 
         if tier == 3:
@@ -312,7 +332,7 @@ class ActionBroker:
         if tier not in AUTONOMOUS_TIERS and status is not ProposalStatus.EXECUTED:
             raise BrokerError(f"refusing to execute a T{tier} proposal autonomously")
 
-        executor = self._executors.get(p.action_kind)
+        executor = self._executors_for(p.agent_id).get(p.action_kind)
         if executor is None:
             # Governed but unimplemented. The broker says so rather than
             # inventing a write or pretending the action happened.
@@ -362,9 +382,7 @@ class ActionBroker:
         )
         return updated
 
-    async def _fail(
-        self, p: Proposal, tier: int, detail: str, trace_id: str
-    ) -> Proposal:
+    async def _fail(self, p: Proposal, tier: int, detail: str, trace_id: str) -> Proposal:
         """Mark failed and record it. Never a silent drop (NFR §14)."""
         failed = p.model_copy(
             update={
@@ -396,9 +414,7 @@ class ActionBroker:
         """
         p = await self._require(proposal_id)
         if p.status is not ProposalStatus.AWAITING_APPROVAL:
-            raise BrokerError(
-                f"proposal {proposal_id} is {p.status}, not awaiting approval"
-            )
+            raise BrokerError(f"proposal {proposal_id} is {p.status}, not awaiting approval")
         self._assert_segregation(p, approver_principal)
 
         decision = self._classifier.classify(p, await self._identity_confidence_only(p))
@@ -424,14 +440,10 @@ class ActionBroker:
                 approved, decision, span.trace_id, status=ProposalStatus.EXECUTED
             )
 
-    async def reject(
-        self, proposal_id: str, approver_principal: str, reason: str = ""
-    ) -> Proposal:
+    async def reject(self, proposal_id: str, approver_principal: str, reason: str = "") -> Proposal:
         p = await self._require(proposal_id)
         if p.status is not ProposalStatus.AWAITING_APPROVAL:
-            raise BrokerError(
-                f"proposal {proposal_id} is {p.status}, not awaiting approval"
-            )
+            raise BrokerError(f"proposal {proposal_id} is {p.status}, not awaiting approval")
         self._assert_segregation(p, approver_principal)
 
         with proposal_span(p.proposal_id, p.agent_id, p.action_kind) as span:
@@ -448,8 +460,7 @@ class ActionBroker:
                 tier=p.assigned_tier or 2,
                 outcome=LedgerOutcome.REJECTED,
                 actor=approver_principal,
-                reasoning=f"rejected by {approver_principal}"
-                + (f": {reason}" if reason else ""),
+                reasoning=f"rejected by {approver_principal}" + (f": {reason}" if reason else ""),
                 trace_id=span.trace_id,
             )
             return rejected
@@ -472,8 +483,7 @@ class ActionBroker:
             )
         if p.grace_deadline is not None and utc_now() > p.grace_deadline:
             raise BrokerError(
-                f"the grace window for {proposal_id} closed at "
-                f"{p.grace_deadline.isoformat()}"
+                f"the grace window for {proposal_id} closed at {p.grace_deadline.isoformat()}"
             )
 
         objected = p.model_copy(
@@ -482,11 +492,9 @@ class ActionBroker:
         await self._stores.proposals.put(objected)
         return await self.rollback(objected, objector_principal, reason)
 
-    async def rollback(
-        self, p: Proposal, actor: str, reason: str = ""
-    ) -> Proposal:
+    async def rollback(self, p: Proposal, actor: str, reason: str = "") -> Proposal:
         """Revert an executed T1 action and append a `rolled_back` entry."""
-        executor = self._executors.get(p.action_kind)
+        executor = self._executors_for(p.agent_id).get(p.action_kind)
         tier = p.assigned_tier if p.assigned_tier is not None else 1
 
         with proposal_span(p.proposal_id, p.agent_id, p.action_kind) as span:
@@ -624,9 +632,7 @@ class ActionBroker:
             reasoning=f"[{reason.code}] {reason.detail}",
             trace_id=trace_id,
         )
-        logger.info(
-            "refused %s from %s: %s", p.action_kind, p.agent_identity, reason.code
-        )
+        logger.info("refused %s from %s: %s", p.action_kind, p.agent_identity, reason.code)
         return refused
 
     async def _append(

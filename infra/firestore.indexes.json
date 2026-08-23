@@ -76,6 +76,24 @@
       ]
     },
     {
+      "//": "Every current fact for one asset, newest first — `get_facts(asset_id, attribute=None, include_superseded=False)`. The attribute-scoped index above does NOT satisfy this: Firestore will not use a composite index whose leading field the query does not constrain. Resolver takes this path on every candidate pair, so it is the hottest fact read in the fleet, not an edge case.",
+      "collectionGroup": "facts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "superseded_by", "order": "ASCENDING" },
+        { "fieldPath": "observed_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "//": "The same read with superseded facts included — the lifecycle history a merge rationale cites.",
+      "collectionGroup": "facts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "attribute", "order": "ASCENDING" },
+        { "fieldPath": "observed_at", "order": "DESCENDING" }
+      ]
+    },
+    {
       "//": "Custody chain for one asset, in the order it happened.",
       "collectionGroup": "custody_events",
       "queryScope": "COLLECTION",

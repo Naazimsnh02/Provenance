@@ -1,4 +1,4 @@
-.PHONY: help install seed run test test-emulator emulator lint fmt rules indexes deploy clean
+.PHONY: help install seed run test test-emulator emulator lint fmt rules indexes deploy scheduler publish-registry url smoke clean
 
 PYTHON ?= python
 VENV   ?= .venv
@@ -14,7 +14,10 @@ help:
 	@echo "test-emulator  pytest against the Firestore emulator"
 	@echo "lint / fmt     ruff"
 	@echo "rules indexes  deploy Firestore rules / indexes"
-	@echo "deploy         build and deploy to Cloud Run"
+	@echo "deploy         build infra/Dockerfile in Cloud Build and deploy to Cloud Run"
+	@echo "scheduler      create/update the Cloud Scheduler jobs"
+	@echo "publish-registry  write agent_registry/{agent_id} for all eight agents"
+	@echo "url / smoke    print the deployed URL / call it with a signed request"
 
 install:
 	$(PYTHON) -m pip install -e ".[dev]"
@@ -52,13 +55,29 @@ rules:
 indexes:
 	firebase deploy --only firestore:indexes
 
+# Builds infra/Dockerfile in Cloud Build and deploys the resulting image.
+# Not `gcloud run deploy --source .`: that only finds a Dockerfile at the repo
+# root, and PRD §10 puts it under infra/.
 deploy:
-	gcloud run deploy $(SERVICE) \
-		--source . \
-		--region $(REGION) \
-		--min-instances 0 \
-		--max-instances 4 \
-		--no-allow-unauthenticated
+	gcloud builds submit --config infra/cloudbuild.yaml 		--substitutions=_REGION=$(REGION),_SERVICE=$(SERVICE),SHORT_SHA=$(shell git rev-parse --short HEAD)
+
+# Cloud Scheduler -> the 15-minute grace sweeper and the per-source ingest
+# stubs. Idempotent: re-running updates the jobs rather than duplicating them.
+scheduler:
+	./infra/scheduler.sh $(REGION) $(SERVICE)
+
+# Publishes agent_registry/{agent_id} for all eight agents without booting the
+# API. The API also publishes on startup; this is for a one-off refresh.
+publish-registry:
+	$(PYTHON) -m provenance.gateway.publish
+
+url:
+	@gcloud run services describe $(SERVICE) --region $(REGION) --format='value(status.url)'
+
+# A signed request against the deployed service -- smoke tests that IAM and the
+# API key are both actually wired, not just configured.
+smoke:
+	@curl -sS -H "Authorization: Bearer $$(gcloud auth print-identity-token)" 		-H "X-API-Key: $$(grep '^API_KEY=' .env | cut -d= -f2-)" 		"$$(gcloud run services describe $(SERVICE) --region $(REGION) --format='value(status.url)')/api/agents"
 
 clean:
 	rm -rf .pytest_cache .ruff_cache **/__pycache__ *.egg-info

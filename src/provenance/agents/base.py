@@ -60,13 +60,35 @@ class BaseAgent(ABC):
     agent_id: ClassVar[str]
 
     def __init__(self, stores: Stores, broker) -> None:
-        self._stores = stores
-        self._broker = broker
+        """`broker` may be an `ActionBroker` or an `AgentGateway`.
+
+        Both expose `submit()`, which is all an agent needs. When it is a
+        gateway -- the production path, built in `api/main.py` -- the agent's
+        stores are swapped for the gateway's *scoped* view, so its writes are
+        confined to its registry `write_scope` without the agent participating
+        in its own confinement. Tests and single-agent scripts may still pass a
+        bare broker; they then run unscoped, which is the honest reading of
+        "nothing enforced identity here."
+        """
         self.descriptor: AgentDescriptor = get_agent(self.agent_id)
+        self._gateway = broker if hasattr(broker, "stores_for") else None
+        self._stores = self._gateway.stores_for(self.agent_id) if self._gateway else stores
+        self._broker = broker
 
     @property
     def stores(self) -> Stores:
         return self._stores
+
+    @property
+    def gateway(self):
+        """The gateway, when one was supplied.
+
+        `None` means no screening path is available -- an agent that needs to
+        read untrusted content must check for that rather than assume, because
+        silently skipping Model Armor is the one failure mode screening exists
+        to prevent.
+        """
+        return self._gateway
 
     @property
     def agent_version(self) -> str:

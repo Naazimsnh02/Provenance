@@ -42,7 +42,7 @@ adjudicate.
 | 1C | Seed data (PRD §11) | ✅ built |
 | 1D–1F | Resolver, Normalizer, Custody | ✅ built |
 | 1G | API + demo UI | ✅ built |
-| 1H | GEAP wiring, Cloud Run deploy, submission artifacts | ⏳ next |
+| 1H | GEAP wiring, Cloud Run deploy, submission artifacts | ✅ built |
 
 **Phase 1 fleet scope:** Resolver, Normalizer and Custody, plus the broker, the
 ledger, the API and the UI.
@@ -98,7 +98,7 @@ gcloud config set project <your-project>
 
 # in .env
 GOOGLE_CLOUD_PROJECT=<your-project>
-GOOGLE_CLOUD_LOCATION=us-central1
+GOOGLE_CLOUD_LOCATION=global          # not us-central1 — see below
 GOOGLE_GENAI_USE_VERTEXAI=true
 STORE_BACKEND=firestore
 DRY_RUN=true
@@ -109,6 +109,12 @@ make seed       # phase 1C
 make run        # http://localhost:8080  (phase 1G)
 ```
 
+**`GOOGLE_CLOUD_LOCATION=global` is not a typo.** The Gemini 3.x models are
+served from the global Vertex endpoint only — `gemini-3.7-flash` returns 404 in
+`us-central1`. This knob feeds the `genai` client alone; the Cloud Run region
+and `MODEL_ARMOR_LOCATION` are set separately, and Model Armor *is* regional
+with no global endpoint. The two must not be collapsed into one setting.
+
 Open `http://localhost:8080/` for the demo UI (the fleet, the proposal queue by
 tier, the ledger with expandable reasoning traces) or `http://localhost:8080/docs`
 for the generated OpenAPI explorer. See **API and demo UI** below for the two
@@ -116,14 +122,64 @@ auth headers the UI's top bar asks for.
 
 ### Deploy to Cloud Run
 
+One-time project setup, then deploy:
+
 ```bash
-make deploy     # min-instances 0, max-instances 4, authenticated
+PROJECT=<your-project>
+gcloud services enable firestore.googleapis.com aiplatform.googleapis.com \
+  run.googleapis.com cloudbuild.googleapis.com cloudscheduler.googleapis.com \
+  artifactregistry.googleapis.com cloudtrace.googleapis.com \
+  modelarmor.googleapis.com secretmanager.googleapis.com --project $PROJECT
+
+gcloud firestore databases create --database='(default)' --location=nam5 \
+  --type=firestore-native --project $PROJECT
+gcloud artifacts repositories create provenance --repository-format=docker \
+  --location=us-central1 --project $PROJECT
+gcloud iam service-accounts create provenance-run --project $PROJECT
+# provenance-run needs: datastore.user, aiplatform.user, cloudtrace.agent,
+# logging.logWriter, modelarmor.user, secretmanager.secretAccessor
+
+# The API key the service checks, stored where the revision can read it.
+printf '%s' "$(python -c 'import secrets;print(secrets.token_urlsafe(32))')" \
+  | gcloud secrets create provenance-api-key --data-file=- --project $PROJECT
+
+# Model Armor is regional and needs an endpoint override on the CLI.
+gcloud config set api_endpoint_overrides/modelarmor \
+  https://modelarmor.us-central1.rep.googleapis.com/
+gcloud model-armor templates create provenance-untrusted-content \
+  --location=us-central1 --project $PROJECT \
+  --pi-and-jailbreak-filter-settings-enforcement=enabled \
+  --pi-and-jailbreak-filter-settings-confidence-level=LOW_AND_ABOVE \
+  --malicious-uri-filter-settings-enforcement=enabled
+
+make rules indexes    # Firestore security rules + the eleven composite indexes
+make deploy           # Cloud Build -> infra/Dockerfile -> Cloud Run
+make scheduler        # */15 grace sweeper + the (paused) ingest jobs
+make smoke            # a signed request against the deployed URL
 ```
+
+`make deploy` builds `infra/Dockerfile` through `infra/cloudbuild.yaml` rather
+than using `gcloud run deploy --source .`, which only finds a Dockerfile at the
+repository root. `infra/cloudrun.yaml` is the same service shape stated
+declaratively, for diffing against `gcloud run services describe`.
+
+**The service is deployed `--no-allow-unauthenticated`,** so every request needs
+both a Google identity token *and* the `X-API-Key` header. The two gates answer
+different questions — IAM says the caller may reach the service, the key says
+the caller knows this deployment's secret — and the Cloud Scheduler jobs carry
+both rather than either gate acquiring an exception.
+
+> **`/healthz` is not reachable on Cloud Run.** The Google Front End answers it
+> before the request reaches the container (verified against the deployed
+> service: `/healthz/`, `/readyz` and every other path arrive and log;
+> `/healthz` alone does not). The route still exists because PRD §9 names it and
+> it works locally. Point probes and uptime checks at **`/livez`**.
 
 `DRY_RUN=true` is the default and must stay on for any deployment pointed at
 production data: the broker classifies, routes and logs, and no executor writes
 anything. It is the switch that makes a read-only pilot safe, and every executor
-honours it.
+honours it by construction — `BaseExecutor.execute()` is not overridden, so a
+subclass never sees the flag and cannot forget to check it.
 
 ---
 
@@ -194,7 +250,7 @@ mounts `web/index.html` — a single page, no build step — at the root URL.
 
 | Route | Purpose |
 |---|---|
-| `GET /healthz` | liveness |
+| `GET /healthz` · `GET /livez` | liveness. Use `/livez` behind Cloud Run — the GFE answers `/healthz` itself |
 | `GET /api/agents` · `POST /api/agents/{agent_id}/run` | the published registry · manual trigger (built agents only; stubs answer 501 by name) |
 | `GET /api/proposals` · `GET /api/proposals/{id}` | the queue, filterable by `status`/`tier`/`agent_id` |
 | `POST /api/proposals/{id}/approve` \| `/reject` \| `/object` | the T2 gate and the T1 rollback trigger |
@@ -253,10 +309,53 @@ pytest tests/test_config.py -q  # a single file
 | `test_resolver_matching.py` | 1D | exact serial bypasses the LLM · blocking reduces the candidate set · four-source variants resolve to one asset · similar hostnames stay separate · reimaged devices merge on serial |
 | `test_normalizer.py` | 1E | exact alias and normalized-string hits never reach the model · sub-0.75 confidence always carries a review flag · OS components excluded from entitlement scope |
 | `test_custody_invariants.py` | 1F | deregistration refused without a certificate, allowed with one · a broken chain is detected and reported |
+| `test_agent_identity.py` | 1H | write scope enforced on every write verb · no agent may write `ledger` or `agent_registry` · an out-of-scope write is *recorded*, not dropped · reads are never scoped |
+| `test_model_armor.py` | 1H | untrusted content screened and blocked · trusted transport **refused** rather than scanned · verdicts land in the ledger · the ledger never stores the untrusted text · all eight agents publish, five as stubs |
 | `test_sod_enforcement.py` | 1G | an agent cannot approve its own proposal, at the API layer · the approver principal comes from `X-Principal`, never the body · `LedgerStore` exposes no mutating method |
+
+## GEAP boundaries — in code, not on a slide
+
+The track scores boundaries that exist in the codebase. These are configured
+for real against the synthetic estate, and each one is enforced somewhere a
+mistake becomes impossible rather than merely discouraged.
+
+| Boundary | Enforced in | What it makes impossible |
+|---|---|---|
+| **Agent Registry** | `agents/registry.py`, published to `agent_registry/{agent_id}` on startup | An agent widening its own scope. The broker reads the registry; a proposal's self-declaration is never consulted. |
+| **Agent Identity** | `gateway/identity.py` — `ScopedBackend` wraps the document backend per agent | Normalizer writing `entitlements`; **any** agent writing `ledger` or `agent_registry`. No agent's scope contains either. |
+| **Agent Gateway** | `gateway/gateway.py` — agents are constructed with a gateway, not a broker or a raw `Stores` | Bypassing the broker. There is no unscoped write path in an agent's object graph to reach for. |
+| **Model Armor** | `gateway/model_armor.py` | Untrusted text reaching a prompt — *and* a latency tax on structured API responses, which `screen()` **refuses** rather than scanning. |
+| **Agent Observability** | `observability/tracing.py` | A decision whose reasoning chain cannot be joined back to Cloud Trace later. One span per proposal; `otel_trace_id` on every ledger entry. |
+
+**Model Armor screens untrusted content only** — vendor email bodies, contract
+PDFs, HRIS free text, ticket text. Structured Intune/Jamf/Entra/SCCM responses
+are trusted transport: schema'd, machine-generated, fetched over an
+authenticated channel. Screening them buys nothing and costs a round trip on the
+fleet's highest-volume path, so `screen()` raises `TrustedTransportError` on
+them. The split is asserted in `test_model_armor.py`, because "screen
+everything" always sounds safer in review and would quietly erode it.
+
+Screening verdicts are themselves ledger entries (`LedgerOutcome.SCREENED`) —
+and the ledger stores the *reference* (`contract-2291`, `INC-4410`), never the
+untrusted text, so the audit record does not itself become an injection surface.
+
+The write-scope map, straight from the registry:
+
+```
+resolver    → assets, assets/*/facts       position ⬚  → elp
+normalizer  → raw_installs, software_titles lifecycle ⬚ → seats, assets
+custody     → custody_events, assets        steward ⬚   → seats
+                                            renewal ⬚   → contracts
+                                            attestor ⬚  → (reads only)
+```
+
+See `docs/ARCHITECTURE.md` for the diagrams.
 
 ## Documentation
 
+- `docs/ARCHITECTURE.md` — the architecture diagrams: the whole system, the
+  six-step proposal decision, the deterministic-before-inference funnel, the
+  GEAP boundary map, and the deployed shape.
 - `docs/provenanceprd.md` — the implementation contract (models, signatures,
   collections, routes, seed spec, build order, test plan).
 - `docs/DESIGN_SPECIFICATION.md` — rationale, evidence base, honest limits,

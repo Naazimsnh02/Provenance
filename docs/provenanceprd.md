@@ -1095,10 +1095,10 @@ Release tiers one at a time, lowest blast radius first: Normalizer T0 writes, th
 ```bash
 # .env.example
 GOOGLE_CLOUD_PROJECT=
-GOOGLE_CLOUD_LOCATION=us-central1
+GOOGLE_CLOUD_LOCATION=global
 GOOGLE_GENAI_USE_VERTEXAI=true
-GEMINI_MODEL=gemini-3.5-flash
-GEMINI_MODEL_ESCALATED=gemini-3.5-pro
+GEMINI_MODEL=gemini-3.7-flash
+GEMINI_MODEL_ESCALATED=gemini-2.5-pro
 
 FIRESTORE_DATABASE=(default)
 PUBSUB_TOPIC_SOURCE_EVENTS=provenance-source-events
@@ -1113,6 +1113,12 @@ DEFAULT_GRACE_HOURS=168
 ACTION_PLANE_MIN_IDENTITY_CONFIDENCE=0.70
 
 MODEL_ARMOR_ENABLED=true
+# Screens untrusted content only (vendor email, contract PDFs, HRIS free text,
+# ticket text). Structured Intune/Jamf/Entra responses are trusted transport and
+# are never sent here. Empty template -> local heuristic backstop.
+MODEL_ARMOR_TEMPLATE=provenance-untrusted-content
+# Model Armor is regional and has no `global` endpoint, unlike GOOGLE_CLOUD_LOCATION.
+MODEL_ARMOR_LOCATION=us-central1
 DRY_RUN=true          # Phase 2 safety: broker classifies and logs, never executes
 ```
 

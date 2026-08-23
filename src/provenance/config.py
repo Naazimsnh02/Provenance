@@ -16,6 +16,7 @@ weights and Steward's guardrails are all configuration by construction.
 from __future__ import annotations
 
 import functools
+import os
 from pathlib import Path
 from typing import Any, Literal
 
@@ -23,7 +24,15 @@ import yaml
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+#: Where `config/` and `web/` live at runtime.
+#:
+#: From a source checkout this is the repository root, two levels up from
+#: `src/provenance/`. Installed as a wheel that arithmetic lands inside
+#: site-packages, where there is no `config/` -- so the container sets
+#: `PROVENANCE_ROOT=/app` and the governance YAML is found where it was copied.
+#: Read from the environment directly rather than from `Settings`, because
+#: `Settings` construction must not depend on a path that `Settings` resolves.
+REPO_ROOT = Path(os.environ.get("PROVENANCE_ROOT") or Path(__file__).resolve().parents[2])
 CONFIG_DIR = REPO_ROOT / "config"
 
 
@@ -42,10 +51,10 @@ class Settings(BaseSettings):
 
     # Google Cloud / Vertex
     google_cloud_project: str = ""
-    google_cloud_location: str = "us-central1"
+    google_cloud_location: str = "global"
     google_genai_use_vertexai: bool = True
-    gemini_model: str = "gemini-3.5-flash"
-    gemini_model_escalated: str = "gemini-3.5-pro"
+    gemini_model: str = "gemini-3.7-flash"
+    gemini_model_escalated: str = "gemini-2.5-pro"
 
     # Firestore
     firestore_database: str = "(default)"
@@ -70,6 +79,13 @@ class Settings(BaseSettings):
 
     # Safety
     model_armor_enabled: bool = True
+    model_armor_template: str = ""
+    """Model Armor template id. Empty falls back to the local heuristic
+    screener, which keeps the screening path exercisable with no cloud call."""
+    model_armor_location: str = "us-central1"
+    """Model Armor is regional and has no `global` endpoint, so this is set
+    independently of `google_cloud_location` (which must be `global` for the
+    Gemini 3.x models)."""
     dry_run: bool = True
     """When true no executor may write to an external system. This is the switch
     that makes the Phase 2 read-only pilot safe; every executor must honour it."""

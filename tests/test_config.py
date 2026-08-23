@@ -136,7 +136,7 @@ def test_settings_defaults_match_the_documented_env_file() -> None:
     assert settings.normalizer_min_confidence == 0.75
     assert settings.action_plane_min_identity_confidence == 0.70
     assert settings.default_grace_hours == 168
-    assert settings.gemini_model == "gemini-3.5-flash"
+    assert settings.gemini_model == "gemini-3.7-flash"
     assert settings.model_armor_enabled is True
 
 

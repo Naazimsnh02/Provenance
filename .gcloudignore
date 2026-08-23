@@ -1,0 +1,11 @@
+# Keep the build context small and free of anything that must not leave the machine.
+.git/
+.venv/
+venv/
+.env
+.pytest_cache/
+.ruff_cache/
+**/__pycache__/
+*.egg-info/
+docs/
+tests/

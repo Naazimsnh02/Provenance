@@ -1,0 +1,78 @@
+# Cloud Build: image from `infra/Dockerfile`, then deploy to Cloud Run.
+#
+# Exists because `gcloud run deploy --source .` only looks for a Dockerfile at
+# the repository root, and PRD §10 puts it under `infra/`. Rather than move the
+# file or keep a duplicate at the root, the build names the path explicitly.
+#
+#     gcloud builds submit --config infra/cloudbuild.yaml \
+#       --substitutions=_REGION=us-central1,_SERVICE=provenance
+
+substitutions:
+  _REGION: us-central1
+  _SERVICE: provenance
+  _REPO: provenance
+  _SERVICE_ACCOUNT: provenance-run
+
+# No top-level `images:` block. Cloud Build pushes those only after *every*
+# step finishes, so the deploy step below would look for a tag that does not
+# exist yet. The push is an explicit step instead, ordered before the deploy.
+
+steps:
+  # `--cache-from` on the `latest` tag keeps rebuilds to the layers that
+  # actually changed; the dependency layer is the expensive one and it rarely
+  # moves. `|| true` because the very first build has nothing to pull.
+  - id: pull-cache
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        docker pull ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:latest || true
+
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - infra/Dockerfile
+      - --cache-from
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:latest
+      - -t
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${SHORT_SHA}
+      - -t
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:latest
+      - .
+
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - --all-tags
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}
+
+  # Deployed with `--no-allow-unauthenticated`: a public Cloud Run URL with a
+  # Gemini-backed agent behind it is a credit drain waiting to happen. The demo
+  # reaches it through an identity token or the API key, never anonymously.
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${SHORT_SHA}
+      - --region=${_REGION}
+      - --service-account=${_SERVICE_ACCOUNT}@${PROJECT_ID}.iam.gserviceaccount.com
+      - --min-instances=0
+      - --max-instances=4
+      - --cpu=1
+      - --memory=1Gi
+      - --timeout=300
+      - --concurrency=40
+      - --no-allow-unauthenticated
+      - --set-env-vars=PROVENANCE_ROOT=/app,STORE_BACKEND=firestore,DRY_RUN=true
+      - --set-secrets=API_KEY=provenance-api-key:latest
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
