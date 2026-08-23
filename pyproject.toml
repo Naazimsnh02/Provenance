@@ -31,6 +31,11 @@ dev = [
   "pytest-asyncio>=1.4.0",
   "ruff>=0.16.4",
 ]
+# SCCM is a SQL site database, not a REST API, and most checkouts of this repo
+# will never touch it -- pulled in only when a Phase 2 pilot needs it.
+connectors = [
+  "pyodbc>=5.2.0",
+]
 
 [build-system]
 requires = ["hatchling"]

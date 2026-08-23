@@ -132,16 +132,57 @@ async def sweep_grace(
 
 
 @app.post("/internal/ingest/{source}")
-async def ingest(source: str, _: None = Depends(deps.require_api_key)) -> None:
-    """Connectors against real Intune/Jamf/Entra/ServiceNow/etc. are Phase 2
-    scope (PRD §8, §12) -- Phase 1 seeds synthetic source records directly via
-    `make seed`. The route is registered because PRD §9 lists it in the API
-    surface; it answers honestly with 501 rather than faking an ingest."""
-    raise HTTPException(
-        501,
-        f"connector for {source!r} is Phase 2 scope (PRD §8, §12); Phase 1 "
-        "seeds synthetic source_records directly via `make seed`",
-    )
+async def ingest_source(
+    source: str,
+    stores: Stores = Depends(deps.get_stores),
+    _: None = Depends(deps.require_api_key),
+) -> dict[str, object]:
+    """Phase 2 connector ingestion (PRD §8, §12), reachable without shell
+    access to the deployed service -- the same reason `/internal/sweep/grace`
+    exists as a route rather than only a local script.
+
+    Every source runs against a fixture shaped like the real vendor API
+    (`connectors/demo.py`) except ServiceNow, which runs against the real
+    instance when `SERVICENOW_INSTANCE_URL` is configured -- see that
+    module's docstring for why fixtures, not a second simplified code path,
+    stand in for the missing Intune/Jamf/Entra/SCCM/Okta credentials.
+    `source="all"` runs every one of them in a single call.
+    """
+    from provenance.connectors.base import ingest as run_ingest
+    from provenance.connectors.demo import build_demo_sources
+
+    sources = {s.label: s for s in build_demo_sources()}
+    # Live ServiceNow answers to its actual PRD §8 SourceSystem names too,
+    # not only the demo-source labels above.
+    aliases = {
+        "servicenow": "servicenow_ci",
+        "sccm": "sccm_devices",
+        "intune": "intune_devices",
+        "jamf": "jamf_devices",
+    }
+    if source == "all":
+        targets = list(sources.values())
+    else:
+        key = aliases.get(source, source)
+        target = sources.get(key)
+        if target is None:
+            raise HTTPException(
+                404, f"unknown source {source!r}; known sources: {sorted(sources)} or 'all'"
+            )
+        targets = [target]
+
+    report: dict[str, object] = {}
+    for demo_source in targets:
+        stats = await run_ingest(demo_source.connector, stores)
+        report[demo_source.label] = {
+            "live": demo_source.live,
+            "fetched": stats.fetched,
+            "device_records": stats.device_records,
+            "raw_installs": stats.raw_installs,
+            "facts": stats.facts,
+            "errors": stats.errors,
+        }
+    return report
 
 
 @app.get("/", include_in_schema=False)

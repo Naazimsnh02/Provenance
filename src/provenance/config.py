@@ -93,6 +93,40 @@ class Settings(BaseSettings):
     # API
     api_key: str = ""
 
+    # ---- Phase 2 connectors --------------------------------------------------
+    # Entra ID / Intune share one Microsoft Graph app registration and one
+    # client-credentials token (provenance.connectors.graph_auth). Graph's
+    # `managedDevices` list has historically needed delegated consent on some
+    # tenants even though `DeviceManagementManagedDevices.Read.All` is an
+    # application-permission scope; the connector surfaces that as an auth
+    # error rather than silently returning nothing, so it is diagnosable
+    # against a specific tenant rather than assumed here.
+    entra_tenant_id: str = ""
+    entra_client_id: str = ""
+    entra_client_secret: str = ""
+
+    jamf_base_url: str = ""
+    jamf_client_id: str = ""
+    jamf_client_secret: str = ""
+    """Jamf Pro API OAuth2 client-credentials. Basic Auth on the Classic API
+    was disabled as of Jamf Pro 11.5.0; this is the only supported path."""
+
+    sccm_connection_string: str = ""
+    """ODBC connection string for the site database. SCCM is the one source
+    that is a SQL view, not a REST API -- `connectors/sccm.py` needs `pyodbc`
+    (the `connectors` extra), which is not installed by default."""
+
+    okta_domain: str = ""
+    okta_api_token: str = ""
+
+    servicenow_instance_url: str = ""
+    servicenow_username: str = ""
+    servicenow_password: str = ""
+    servicenow_client_id: str = ""
+    servicenow_client_secret: str = ""
+    """OAuth2 client-credentials is tried first when both are set; Basic Auth
+    is the fallback. A Personal Developer Instance issues both by default."""
+
     @field_validator("resolver_discard_threshold")
     @classmethod
     def _discard_below_auto_merge(cls, v: float, info: ValidationInfo) -> float:

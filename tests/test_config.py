@@ -47,6 +47,11 @@ def test_every_action_kind_in_appendix_a_is_present() -> None:
         "contract.sign": 3,
         "proposal.self_approve": 3,
         "ledger.mutate": 3,
+        # Phase 2 addition, not in the PRD's original Appendix A: the
+        # ServiceNow write-back executor (broker/executors/servicenow.py).
+        # Tiered T1 like cmdb.ci.retire -- a correction to a system outside
+        # Provenance's own store, reversible in a grace window.
+        "cmdb.servicenow.correct": 1,
     }
 
     assert {kind: p.tier for kind, p in policy.actions.items()} == expected

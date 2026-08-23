@@ -193,6 +193,48 @@ Critical path: **1A → 1B → 1D → 1G → 1H**. 1C parallels 1B; 1E and 1F pa
 
 **Exit criteria:** measured precision on a reviewed sample; a compliance-reviewed Attestor pack; a chosen write-back mechanism.
 
+**Status as of 2026-08-23:** `connectors/base.py` (shared `ingest()` pipeline
+and `RetryPolicy`) plus real connectors for Entra, Intune (device +
+detectedApps), Jamf (device + apps), SCCM (pyodbc, `connectors` extra) and
+ServiceNow (`cmdb_ci` + `alm_asset`) are built and tested. `pilot/precision.py`
+(sample/score CLI) is built. This checkout only has live credentials for
+ServiceNow (a Personal Developer Instance) — every ServiceNow test in
+`tests/test_connector_servicenow.py` and `tests/test_broker_servicenow_writeback.py`
+runs live, including a real correct-then-rollback round trip through the new
+`cmdb.servicenow.correct` (T1) executor, which resolved the write-back
+mechanism question in favour of the Table API (real-time, single-record;
+Import Sets are for staged bulk loads). Entra/Intune/Jamf/SCCM/Okta have no
+credentials in this environment, so those connectors are unit-tested against
+fakes only, not run live. **Not done:** Attestor (still unbuilt, per Phase 1
+scope), and the remaining open questions (per-class recency half-life,
+Steward's no-usage-API policy, multi-tenancy) are unresolved. A known gap
+surfaced building this: `agents/resolver/matching.py::block_candidates()`
+never blocks on `azure_ad_device_id`, so a live Entra device with no serial
+number anywhere in its cluster will not be blocked against its Intune
+counterpart — see `connectors/entra.py`'s docstring.
+
+**Demo mode added (2026-08-23), so the full pipeline is showable without
+Intune/Jamf/Entra/SCCM/Okta credentials at all:** `connectors/demo.py` runs
+the *real* connector classes against `httpx.MockTransport` fixtures (or
+`SccmDeviceConnector.rows`/`SccmSoftwareConnector.rows` for SCCM, which has
+no HTTP transport to mock) shaped like each vendor's real API. `make
+demo-ingest` (`connectors/ingest_demo.py`) and `POST /internal/ingest/{source
+| all}` (wired in `api/main.py`, previously a 501 stub) both run it; the demo
+UI's existing "run agent" button against `POST /api/agents/resolver/run`
+needed zero changes, since the UI was already generic over whatever is in
+`source_records`. The fixture estate has a deliberate hero device
+(`prod-fin-014`) carrying one serial across Intune/Jamf/SCCM/ServiceNow that
+merges to one asset with zero LLM calls, and demonstrates the
+`azure_ad_device_id` blocking gap live rather than hiding it. Two real bugs
+surfaced building this and were fixed at the source (not papered over in the
+demo layer): ServiceNow's `manufacturer` field on `cmdb_ci` is a reference
+field like `model_id` (`_ref_value()` wasn't applied to it), and
+`JamfAppConnector` and `JamfDeviceConnector` shared the same Jamf computer id
+as their `source_records` key, so ingesting apps after devices silently
+clobbered the device's flat projection — fixed by namespacing
+`JamfAppConnector.record_id()` as `apps:{id}`, the same pattern
+`SccmSoftwareConnector` already used.
+
 ---
 
 ## Phase 3 — Graduated autonomy

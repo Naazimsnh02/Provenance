@@ -25,6 +25,7 @@ from provenance.broker.executors.custody import (
     DisposalAuthorizationExecutor,
     RecordCustodyEventExecutor,
 )
+from provenance.broker.executors.servicenow import ServiceNowWritebackExecutor
 from provenance.broker.executors.software import NormalizeMapExecutor
 from provenance.config import Settings
 
@@ -40,6 +41,8 @@ EXECUTOR_CLASSES = (
     RecordCustodyEventExecutor,
     # T1 — Resolver / Steward
     RetireExecutor,
+    # T1 — Resolver, Phase 2: writes a correction back to ServiceNow itself
+    ServiceNowWritebackExecutor,
     # T2 — Custody, executes only after a named human approves
     DisposalAuthorizationExecutor,
 )
@@ -79,6 +82,7 @@ __all__ = [
     "NormalizeMapExecutor",
     "RecordCustodyEventExecutor",
     "RetireExecutor",
+    "ServiceNowWritebackExecutor",
     "SplitExecutor",
     "build_registry",
 ]

@@ -12,6 +12,7 @@ actions:
   custody.record_event:      { tier: 0 }
 
   cmdb.ci.retire:            { tier: 1, grace_hours: 168 }
+  cmdb.servicenow.correct:   { tier: 1, grace_hours: 168 }
   saas.seat.suspend:         { tier: 1, grace_hours: 168 }
   hardware.stock.reserve:    { tier: 1, grace_hours: 72 }
   recovery.chase.open:       { tier: 1, grace_hours: 48 }

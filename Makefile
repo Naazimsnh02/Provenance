@@ -1,4 +1,4 @@
-.PHONY: help install seed run test test-emulator emulator lint fmt rules indexes deploy scheduler publish-registry url smoke clean
+.PHONY: help install seed run test test-emulator emulator lint fmt rules indexes deploy scheduler publish-registry url smoke clean ingest-servicenow demo-ingest pilot-sample pilot-score
 
 PYTHON ?= python
 VENV   ?= .venv
@@ -18,6 +18,9 @@ help:
 	@echo "scheduler      create/update the Cloud Scheduler jobs"
 	@echo "publish-registry  write agent_registry/{agent_id} for all eight agents"
 	@echo "url / smoke    print the deployed URL / call it with a signed request"
+	@echo "ingest-servicenow pull cmdb_ci + alm_asset from the live ServiceNow instance [phase 2]"
+	@echo "demo-ingest    run every Phase 2 connector + Resolver with no external creds [phase 2]"
+	@echo "pilot-sample / pilot-score  precision measurement harness                  [phase 2, 2G]"
 
 install:
 	$(PYTHON) -m pip install -e ".[dev]"
@@ -81,3 +84,24 @@ smoke:
 
 clean:
 	rm -rf .pytest_cache .ruff_cache **/__pycache__ *.egg-info
+
+# Phase 2 -------------------------------------------------------------------
+
+# Pull cmdb_ci + alm_asset from the configured ServiceNow instance into
+# source_records/ and count what a live sweep would resolve against.
+ingest-servicenow:
+	$(PYTHON) -m provenance.connectors.ingest_servicenow
+
+# Run every Phase 2 connector (fixtures for Intune/Jamf/Entra/SCCM/Okta, the
+# live PDI for ServiceNow) and the Resolver over what lands, with no external
+# credentials required. This is what to run before a demo recording.
+demo-ingest:
+	$(PYTHON) -m provenance.connectors.ingest_demo
+
+# Draw a stratified sample of live proposals for manual review, then score it
+# once the 'verdict' column is filled in. See PRD's Phase 2 exit criteria.
+pilot-sample:
+	$(PYTHON) -m provenance.pilot.precision sample --out pilot_sample.csv --per-stratum 20
+
+pilot-score:
+	$(PYTHON) -m provenance.pilot.precision score --in pilot_sample.csv

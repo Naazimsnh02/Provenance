@@ -58,6 +58,7 @@ FLEET: dict[str, AgentDescriptor] = {
                 "cmdb.field.correct",
                 "cmdb.ci.retire",
                 "asset.link_purchase",
+                "cmdb.servicenow.correct",
             }
         ),
         build_state="built",
