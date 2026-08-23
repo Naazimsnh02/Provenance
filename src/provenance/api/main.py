@@ -13,6 +13,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -141,6 +142,18 @@ async def ingest(source: str, _: None = Depends(deps.require_api_key)) -> None:
         f"connector for {source!r} is Phase 2 scope (PRD §8, §12); Phase 1 "
         "seeds synthetic source_records directly via `make seed`",
     )
+
+
+@app.get("/", include_in_schema=False)
+async def landing_page() -> FileResponse:
+    """Serve the product story ahead of the operational console."""
+    return FileResponse(WEB_DIR / "landing.html")
+
+
+@app.get("/demo", include_in_schema=False)
+async def demo() -> FileResponse:
+    """Serve the operational console separately from the product landing page."""
+    return FileResponse(WEB_DIR / "index.html")
 
 
 # Mounted last: Starlette matches routes in registration order, so the /api

@@ -1,0 +1,946 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Provenance reconciles IT asset data and routes every action through deterministic risk policy.">
+  <title>Provenance: Governed ITAM Reconciliation</title>
+  <style>
+    :root {
+      --bg: #070d1b;
+      --bg-alt: #0a1326;
+      --panel: #0e1930;
+      --text: #eaf2ff;
+      --muted: #9babc4;
+      --line: rgba(174, 198, 234, 0.15);
+      --blue: #86adff;
+      --cyan: #6ce6e1;
+      --green: #69e6a4;
+      --amber: #ffc66c;
+      --rose: #ff8397;
+      --max: 1180px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.55 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    a { color: inherit; text-decoration: none; }
+    .shell {
+      width: min(calc(100% - 48px), var(--max));
+      margin-left: auto;
+      margin-right: auto;
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+
+    /* Navigation */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      border-bottom: 1px solid rgba(174, 198, 234, 0.08);
+      background: rgba(7, 13, 27, 0.82);
+      backdrop-filter: blur(18px);
+    }
+    .nav .shell {
+      height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+    }
+    .mark {
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border: 1px solid rgba(134, 173, 255, 0.7);
+      border-radius: 8px;
+      color: var(--cyan);
+      background: rgba(91, 139, 239, 0.14);
+    }
+    .links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .links a:hover { color: var(--text); }
+    .demo-link {
+      padding: 7px 14px;
+      border: 1px solid rgba(134, 173, 255, 0.55);
+      border-radius: 8px;
+      color: var(--text);
+      background: rgba(134, 173, 255, 0.08);
+      transition: background 0.2s;
+    }
+    .demo-link:hover { background: rgba(134, 173, 255, 0.18); }
+
+    /* Section defaults & alternating backgrounds */
+    section { padding: 60px 0; }
+    .section-alt {
+      background: var(--bg-alt);
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    /* Headings & typography */
+    .kicker {
+      color: var(--cyan);
+      font: 700 11px ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      max-width: 720px;
+      margin: 16px 0 18px;
+      font-size: clamp(38px, 4.8vw, 64px);
+      line-height: 1.05;
+      letter-spacing: -0.06em;
+    }
+    h2 {
+      max-width: 100%;
+      margin: 10px 0 14px;
+      font-size: clamp(24px, 2.5vw, 36px);
+      line-height: 1.18;
+      letter-spacing: -0.04em;
+    }
+    .gradient {
+      background: linear-gradient(100deg, #f3f7ff 10%, #a4c5ff 52%, #72e1df);
+      -webkit-background-clip: text;
+      color: transparent;
+    }
+    .lead {
+      max-width: 100%;
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 15.5px;
+      line-height: 1.6;
+    }
+
+    /* Hero - fits full visible viewport with proper top/bottom padding and side margins */
+    .hero {
+      position: relative;
+      min-height: calc(100vh - 68px);
+      display: flex;
+      align-items: center;
+      padding: 64px 0;
+      overflow: hidden;
+    }
+    .hero:before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      width: 900px;
+      height: 550px;
+      top: -180px;
+      left: 44%;
+      background: radial-gradient(ellipse, rgba(47, 93, 182, 0.35), rgba(12, 30, 74, 0.12) 42%, transparent 70%);
+    }
+    .hero .shell {
+      width: min(calc(100% - 48px), var(--max));
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 56px;
+      align-items: center;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 11px;
+      border: 1px solid rgba(134, 173, 255, 0.32);
+      border-radius: 999px;
+      background: rgba(28, 50, 92, 0.24);
+      color: #c9d8f3;
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+    .eyebrow i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 14px var(--cyan);
+    }
+    .hero-copy {
+      font-size: 16.5px;
+      line-height: 1.6;
+      max-width: 580px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 24px;
+    }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 18px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: rgba(20, 35, 61, 0.62);
+      font-weight: 750;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .button:hover {
+      transform: translateY(-2px);
+      border-color: rgba(173, 207, 255, 0.8);
+    }
+    .primary {
+      color: #06101f;
+      background: linear-gradient(115deg, #9bbdff, #70e2df);
+      border-color: transparent;
+    }
+    .proof {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-top: 28px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .proof span:before {
+      content: "";
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      margin-right: 7px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+
+    /* Hero Card */
+    .card {
+      padding: 22px;
+      border: 1px solid rgba(132, 171, 238, 0.28);
+      border-radius: 18px;
+      background: linear-gradient(135deg, rgba(26, 48, 88, 0.78), rgba(10, 19, 38, 0.93));
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.36), inset 0 1px rgba(255, 255, 255, 0.08);
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font: 10px ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .live { color: var(--green); }
+    .live:before {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-right: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 10px currentColor;
+    }
+    .record {
+      display: grid;
+      grid-template-columns: 88px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 12px;
+      margin-top: 8px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(6, 12, 27, 0.48);
+      font-size: 12px;
+    }
+    .records { margin: 18px 0 12px; }
+    .source { color: #a7c3fa; font-weight: 750; }
+    .record small, .result p { display: block; margin-top: 2px; color: var(--muted); }
+    .conflict { color: var(--rose); font-size: 10px; }
+    .arrow {
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      margin: 14px auto 14px;
+      border: 1px solid rgba(108, 230, 225, 0.45);
+      border-radius: 50%;
+      color: var(--cyan);
+      background: #0a2234;
+      font-size: 13px;
+    }
+    .result {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+      padding: 14px 16px;
+      border: 1px solid rgba(105, 230, 164, 0.36);
+      border-radius: 11px;
+      background: rgba(38, 117, 89, 0.12);
+    }
+    .result strong { font-size: 14px; }
+    .result p { font-size: 11px; }
+    .score {
+      align-self: center;
+      color: var(--green);
+      font: 700 19px ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .badge {
+      display: inline-flex;
+      margin-top: 10px;
+      padding: 4px 7px;
+      border-radius: 5px;
+      background: rgba(105, 230, 164, 0.13);
+      color: var(--green);
+      font: 700 10px ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: 0.07em;
+    }
+
+    /* Compare */
+    .compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 30px;
+    }
+    .compare-card {
+      padding: 24px 26px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(13, 23, 42, 0.72);
+    }
+    .compare-card.good {
+      border-color: rgba(108, 230, 225, 0.3);
+      background: linear-gradient(140deg, rgba(24, 65, 78, 0.37), rgba(13, 23, 42, 0.72));
+    }
+    .label {
+      color: var(--muted);
+      font: 700 11px ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .compare-card h3 {
+      margin: 8px 0 16px;
+      font-size: 20px;
+      letter-spacing: -0.03em;
+    }
+    .compare-card ul {
+      display: grid;
+      gap: 12px;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+      color: #b5c3d9;
+      font-size: 13.5px;
+    }
+    .compare-card li {
+      display: grid;
+      grid-template-columns: 16px 1fr;
+      gap: 8px;
+    }
+    .compare-card li:before {
+      content: "×";
+      color: var(--rose);
+      font-weight: 900;
+    }
+    .compare-card.good li:before {
+      content: "✓";
+      color: var(--cyan);
+    }
+
+    /* Broker */
+    .broker { background: var(--bg); }
+    .tier-layout {
+      display: grid;
+      grid-template-columns: 0.85fr 1.15fr;
+      gap: 48px;
+      align-items: start;
+    }
+    .tier-tabs { display: grid; gap: 8px; margin-top: 22px; }
+    .tier-tab {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 16px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s;
+    }
+    .tier-tab:hover, .tier-tab.active {
+      border-color: rgba(118, 168, 255, 0.34);
+      background: rgba(46, 74, 123, 0.25);
+      color: var(--text);
+    }
+    .tier-name { display: flex; align-items: center; gap: 10px; font-weight: 750; }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--tier);
+      box-shadow: 0 0 15px var(--tier);
+    }
+    .tier-code { font: 11px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .tier-panel {
+      min-height: 300px;
+      padding: 28px;
+      border: 1px solid rgba(140, 177, 241, 0.23);
+      border-radius: 16px;
+      background: rgba(6, 15, 31, 0.6);
+    }
+    .tier-panel .number {
+      color: var(--tier);
+      font: 700 13px ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: 0.12em;
+    }
+    .tier-panel h3 { margin: 8px 0; font-size: 28px; letter-spacing: -0.04em; }
+    .tier-panel p { color: #afbdd2; font-size: 15px; line-height: 1.6; }
+    .outcome {
+      margin-top: 22px;
+      padding: 12px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.035);
+      font-size: 13px;
+    }
+    .outcome b {
+      margin-right: 10px;
+      color: var(--tier);
+      font: 700 11px ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    /* Cost / Funnel */
+    .funnel-rail {
+      display: grid;
+      grid-template-columns: 1.25fr 1.1fr 1.15fr 1.15fr 0.95fr;
+      gap: 1px;
+      margin-top: 30px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--line);
+    }
+    .step { min-height: 150px; padding: 18px 16px; background: #0e192e; }
+    .step:nth-child(2) { background: #10203a; }
+    .step:nth-child(3) { background: #123054; }
+    .step:nth-child(4) { background: #16405c; }
+    .step:nth-child(5) { background: #195557; }
+    .n { font: 700 26px ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: -0.06em; }
+    .step p { margin: 6px 0 0; color: #c2d0e5; font-weight: 750; font-size: 13px; white-space: nowrap; }
+    .step small { color: var(--muted); font-size: 11px; line-height: 1.35; display: block; margin-top: 2px; }
+    .caption { color: var(--muted); font-size: 11.5px; margin-top: 12px; }
+
+    /* Fleet */
+    .fleet {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-top: 30px;
+    }
+    .agent {
+      min-height: 165px;
+      padding: 16px 18px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: rgba(13, 23, 42, 0.72);
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .agent:hover {
+      transform: translateY(-3px);
+      border-color: rgba(118, 168, 255, 0.55);
+    }
+    .plane {
+      color: var(--blue);
+      font: 700 10px ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .agent h3 { margin: 8px 0 5px; font-size: 19px; letter-spacing: -0.035em; }
+    .agent p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+    .state {
+      display: inline-flex;
+      margin-top: 14px;
+      padding: 3px 7px;
+      border: 1px solid;
+      border-radius: 5px;
+      font: 700 10px ui-monospace, SFMono-Regular, Consolas, monospace;
+      text-transform: uppercase;
+    }
+    .built {
+      border-color: rgba(105, 230, 164, 0.35);
+      color: var(--green);
+      background: rgba(105, 230, 164, 0.08);
+    }
+    .planned {
+      border-color: rgba(152, 168, 193, 0.28);
+      color: #aebbd0;
+    }
+
+    /* Controls */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 56px;
+      align-items: center;
+    }
+    .security { padding: 14px 0; border-bottom: 1px solid var(--line); }
+    .security:last-child { border: none; }
+    .security h3 { margin: 0 0 4px; font-size: 16px; }
+    .security p { margin: 0; color: var(--muted); font-size: 13px; }
+    .ledger {
+      padding: 16px;
+      border: 1px solid rgba(118, 168, 255, 0.27);
+      border-radius: 14px;
+      background: #050a14;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+      font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .ledger-head {
+      display: flex;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+    }
+    .event {
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(174, 198, 234, 0.1);
+      cursor: pointer;
+    }
+    .event:last-child { border: none; }
+    .tag {
+      display: inline-block;
+      padding: 2px 5px;
+      margin-right: 8px;
+      border-radius: 3px;
+      font-size: 9px;
+    }
+    .executed { color: var(--green); background: rgba(105, 230, 164, 0.12); }
+    .pending { color: var(--amber); background: rgba(255, 198, 108, 0.12); }
+    .refused { color: var(--rose); background: rgba(255, 131, 151, 0.12); }
+    .event-detail {
+      display: none;
+      margin: 8px 0 0 47px;
+      padding: 10px;
+      border-left: 2px solid var(--blue);
+      background: #0b1425;
+      color: #91a4c2;
+      font-size: 10px;
+    }
+    .event.open .event-detail { display: block; }
+
+    /* Cred & Footer & Final */
+    .final {
+      padding: 76px 0;
+      text-align: center;
+      background: radial-gradient(ellipse at 50% 25%, rgba(40, 90, 170, 0.25), var(--bg) 65%);
+      border-top: 1px solid var(--line);
+    }
+    .final h2, .final .lead { margin-left: auto; margin-right: auto; }
+    .final .actions { justify-content: center; }
+    .cred {
+      padding: 26px 0;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      background: var(--bg-alt);
+    }
+    .cred .shell, .footer .shell {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .cred p, .footer { margin: 0; color: var(--muted); font-size: 12px; }
+    .stack { display: flex; gap: 8px; flex-wrap: wrap; }
+    .stack span {
+      padding: 5px 9px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      color: #b8c7dc;
+      font-size: 11px;
+      background: rgba(14, 25, 48, 0.4);
+    }
+    .footer { padding: 24px 0; background: var(--bg); }
+    .footer a:hover { color: var(--text); }
+
+    /* Responsive adjustments */
+    @media(max-width: 840px) {
+      .links { display: none; }
+      .hero { padding: 50px 0; min-height: auto; }
+      .hero-grid, .tier-layout, .controls-grid { grid-template-columns: 1fr; gap: 36px; }
+      .compare { grid-template-columns: 1fr; }
+      .fleet { grid-template-columns: repeat(2, 1fr); }
+      .funnel-rail { grid-template-columns: 1fr; }
+      .step { min-height: auto; }
+      .step p { white-space: normal; }
+      .tier-panel { min-height: 0; }
+      .shell { width: min(calc(100% - 36px), var(--max)); padding-left: 8px; padding-right: 8px; }
+    }
+    @media(max-width: 500px) {
+      .shell { width: min(calc(100% - 24px), var(--max)); padding-left: 4px; padding-right: 4px; }
+      .nav .shell { height: 60px; }
+      .hero { padding: 40px 0; min-height: auto; }
+      h1 { font-size: 36px; }
+      .hero-copy { font-size: 15px; }
+      .fleet { grid-template-columns: 1fr; }
+      .button { width: 100%; }
+      .proof { display: grid; gap: 8px; }
+      section { padding: 46px 0; }
+      .final { padding: 54px 0; }
+      .conflict { display: none; }
+      .record { grid-template-columns: 72px 1fr; }
+    }
+    @media(prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="shell">
+      <a class="brand" href="#top"><span class="mark">◇</span>Provenance</a>
+      <div class="links">
+        <a href="#broker">Risk engine</a>
+        <a href="#fleet">Fleet</a>
+        <a href="#controls">Controls</a>
+        <a class="demo-link" href="/demo">Live demo ↗</a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="top">
+    <!-- Hero Section (Full viewport height when at top, with preserved side spacing) -->
+    <section class="hero">
+      <div class="shell">
+        <div class="hero-grid">
+          <div>
+            <span class="eyebrow"><i></i>Fortified Enterprise Fleet</span>
+            <h1>Autonomous ITAM reconciliation.<br><span class="gradient">Governed by policy.</span></h1>
+            <p class="lead hero-copy">Provenance resolves the records that your CMDB cannot, then routes every proposed action through an auditable, deterministic four-tier control system.</p>
+            <div class="actions">
+              <a class="button primary" href="/demo">Launch live demo →</a>
+              <a class="button" href="#broker">Explore the control plane</a>
+            </div>
+            <div class="proof">
+              <span>Agents propose, never write directly</span>
+              <span>Deterministic policy, not model judgment</span>
+            </div>
+          </div>
+          <aside class="card" aria-label="Example asset reconciliation">
+            <div class="card-head">
+              <span>Resolver / active run</span>
+              <span class="live">live</span>
+            </div>
+            <div class="records">
+              <div class="record">
+                <span class="source">JAMF</span>
+                <span>macbook-pro-047<small>serial C02Z…91K · seen 2m ago</small></span>
+                <span class="conflict">mismatch</span>
+              </div>
+              <div class="record">
+                <span class="source">INTUNE</span>
+                <span>Riya’s MacBook Pro<small>serial C02Z…91K · seen 4m ago</small></span>
+                <span class="conflict">mismatch</span>
+              </div>
+              <div class="record">
+                <span class="source">SNOW</span>
+                <span>MBP-2022-441<small>asset tag · seen 43d ago</small></span>
+                <span class="conflict">stale</span>
+              </div>
+            </div>
+            <div class="arrow">↓</div>
+            <div class="result">
+              <div>
+                <strong>Validated asset identity</strong>
+                <p>3 sources · serial exact match · fresh evidence wins</p>
+                <span class="badge">T0 · CMDB FIELD CORRECT</span>
+              </div>
+              <span class="score">0.98</span>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Residual / Compare Section -->
+    <section class="section-alt">
+      <div class="shell">
+        <div class="kicker">The reconciliation residual</div>
+        <h2>Every asset record has a history. Few systems preserve it.</h2>
+        <p class="lead">The gap between discovery data and the CMDB creates a recurring manual workload. Provenance transforms this residual into an evidence-backed, governed decision stream.</p>
+        <div class="compare">
+          <article class="compare-card">
+            <div class="label">Legacy ITAM</div>
+            <h3>Flags, spreadsheets, and stale precedence</h3>
+            <ul>
+              <li>Static source rules hide disagreements.</li>
+              <li>Ghost assets and duplicate configuration items remain in review queues.</li>
+              <li>Long-tail software normalization waits on a catalogue.</li>
+              <li>Actions lose their supporting evidence through manual hand-offs.</li>
+            </ul>
+          </article>
+          <article class="compare-card good">
+            <div class="label">The Provenance way</div>
+            <h3>Evidence, recency, and bounded autonomy</h3>
+            <ul>
+              <li>Freshness-aware fact resolution explains why a specific value is chosen.</li>
+              <li>Deterministic matching resolves the bulk of records before AI inference.</li>
+              <li>Scoped agents manage only the residual records within their domain.</li>
+              <li>Every decision outcome is recorded in the append-only ledger.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Broker Section -->
+    <section class="broker" id="broker">
+      <div class="shell tier-layout">
+        <div>
+          <div class="kicker">The Action Broker</div>
+          <h2>Autonomy that knows where it stops.</h2>
+          <p class="lead">An AI model may recommend an action, but a deterministic policy decides whether that action is permitted.</p>
+          <div class="tier-tabs">
+            <button class="tier-tab active" data-tier="0" style="--tier:var(--green)">
+              <span class="tier-name"><i class="dot"></i>Tier 0 · instant</span>
+              <span class="tier-code">EXECUTE</span>
+            </button>
+            <button class="tier-tab" data-tier="1" style="--tier:var(--cyan)">
+              <span class="tier-name"><i class="dot"></i>Tier 1 · grace</span>
+              <span class="tier-code">ROLLBACK</span>
+            </button>
+            <button class="tier-tab" data-tier="2" style="--tier:var(--amber)">
+              <span class="tier-name"><i class="dot"></i>Tier 2 · gate</span>
+              <span class="tier-code">APPROVAL</span>
+            </button>
+            <button class="tier-tab" data-tier="3" style="--tier:var(--rose)">
+              <span class="tier-name"><i class="dot"></i>Tier 3 · forbidden</span>
+              <span class="tier-code">REFUSE</span>
+            </button>
+          </div>
+        </div>
+        <article class="tier-panel" id="tier-panel" style="--tier:var(--green)">
+          <div class="number">TIER 0 / INSTANT</div>
+          <h3>Safe changes, executed now.</h3>
+          <p>Reversible, zero-cost metadata corrections such as software normalization or CMDB field adjustments execute immediately, with evidence and rationale recorded first.</p>
+          <div class="outcome"><b>OUTCOME</b> Executed · ledger entry appended · trace connected</div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Cost Discipline / Funnel Section -->
+    <section class="section-alt">
+      <div class="shell">
+        <div class="kicker">Cost discipline</div>
+        <h2>AI handles the part deterministic systems cannot.</h2>
+        <p class="lead">The model serves as a triage layer over the residual rather than a replacement for core matching logic. This enables reliable operation at enterprise scale without treating every record as an expensive inference problem.</p>
+        <div class="funnel-rail">
+          <div class="step">
+            <div class="n">10⁵</div>
+            <p>Candidate pairs</p>
+            <small>Cross-source estate records</small>
+          </div>
+          <div class="step">
+            <div class="n">8k</div>
+            <p>Blocked set</p>
+            <small>Only plausible candidates continue</small>
+          </div>
+          <div class="step">
+            <div class="n">85%</div>
+            <p>Exact-key resolved</p>
+            <small>Serial · UUID · MAC · Zero-cost matching</small>
+          </div>
+          <div class="step">
+            <div class="n">1.2k</div>
+            <p>Gemini residual</p>
+            <small>Reasoned decision with full rationale</small>
+          </div>
+          <div class="step">
+            <div class="n">240</div>
+            <p>Human queue</p>
+            <small>Genuinely contested cases</small>
+          </div>
+        </div>
+        <p class="caption">Illustrative mid-market estate volume. Deterministic matching remains the primary decision layer.</p>
+      </div>
+    </section>
+
+    <!-- Fleet Section -->
+    <section id="fleet">
+      <div class="shell">
+        <div class="kicker">Eight agents · three planes</div>
+        <h2>A fleet with narrow authority, not a general-purpose bot.</h2>
+        <p class="lead">Each agent is independently scoped. The current release implements the specialized agents that perform identity resolution, software normalization, custody verification, and four-tier risk governance.</p>
+        <div class="fleet">
+          <article class="agent">
+            <div class="plane">Data plane</div>
+            <h3>Resolver</h3>
+            <p>Cross-source hardware identity resolution.</p>
+            <span class="state built">Built</span>
+          </article>
+          <article class="agent">
+            <div class="plane">Data plane</div>
+            <h3>Normalizer</h3>
+            <p>Long-tail software title standardization.</p>
+            <span class="state built">Built</span>
+          </article>
+          <article class="agent">
+            <div class="plane">Action plane</div>
+            <h3>Custody</h3>
+            <p>Disposal verification and ownership chain integrity.</p>
+            <span class="state built">Built</span>
+          </article>
+          <article class="agent">
+            <div class="plane">Data plane</div>
+            <h3>Position</h3>
+            <p>Continuous effective license position tracking.</p>
+            <span class="state planned">Specified</span>
+          </article>
+          <article class="agent">
+            <div class="plane">Action plane</div>
+            <h3>Lifecycle</h3>
+            <p>Joiner, mover, and leaver lifecycle decisions.</p>
+            <span class="state planned">Specified</span>
+          </article>
+          <article class="agent">
+            <div class="plane">Action plane</div>
+            <h3>Steward</h3>
+            <p>Resource utilization analysis and license reclaim.</p>
+            <span class="state planned">Specified</span>
+          </article>
+          <article class="agent">
+            <div class="plane">Action plane</div>
+            <h3>Renewal</h3>
+            <p>Contract and vendor renewal cycle governance.</p>
+            <span class="state planned">Specified</span>
+          </article>
+          <article class="agent">
+            <div class="plane">Governance plane</div>
+            <h3>Attestor</h3>
+            <p>Auditable evidence compilation without automated submission.</p>
+            <span class="state planned">Specified</span>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Controls Section -->
+    <section class="section-alt" id="controls">
+      <div class="shell controls-grid">
+        <div>
+          <div class="kicker">Controls enforced in code</div>
+          <h2>Trust is a system property, not a prompt.</h2>
+          <article class="security">
+            <h3>Zero-trust Agent Identity</h3>
+            <p>Scoped backends prevent an agent from reading or writing outside its designated domain.</p>
+          </article>
+          <article class="security">
+            <h3>Agent Gateway</h3>
+            <p>The broker is structurally mandatory, serving as the sole authorized pathway from an agent to a write operation.</p>
+          </article>
+          <article class="security">
+            <h3>Model Armor</h3>
+            <p>Untrusted documents are sanitized before prompt construction, while trusted structured APIs operate without unnecessary overhead.</p>
+          </article>
+          <article class="security">
+            <h3>Append-only Decision Ledger</h3>
+            <p>Firestore security rules and repository interfaces strictly deny updates and deletions, while each proposal includes an OpenTelemetry trace.</p>
+          </article>
+        </div>
+        <aside class="ledger">
+          <div class="ledger-head">
+            <span>DECISION_LEDGER / LIVE PREVIEW</span>
+            <span>⌄ expand</span>
+          </div>
+          <div class="event">
+            <span class="tag executed">EXECUTED</span>software.normalize.map
+            <div class="event-detail">tier: T0 · actor: normalizer@1.0 · confidence: 0.94<br>Exact alias resolved before model call.<br>trace: 4e09…b7d1</div>
+          </div>
+          <div class="event">
+            <span class="tag pending">AWAITING_APPROVAL</span>device.wipe
+            <div class="event-detail">tier: T2 · actor: custody@1.0<br>Destructive action requires named human approval.<br>Evidence package assembled.</div>
+          </div>
+          <div class="event">
+            <span class="tag refused">REFUSED</span>proposal.self_approve
+            <div class="event-detail">tier: T3 · actor: resolver@1.0<br>Segregation of duties hard block.<br>No execution path exists.</div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Final CTA Section -->
+    <section class="final">
+      <div class="shell">
+        <div class="kicker">The control plane for the residual</div>
+        <h2>Every asset decision should be explainable.</h2>
+        <p class="lead">See how a governed agent fleet transforms conflicting records into verifiable actions without asking your team to trust a black box.</p>
+        <div class="actions">
+          <a class="button primary" href="/demo">Launch live demo →</a>
+          <a class="button" href="#controls">Explore the architecture</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Credential / Trust Bar -->
+    <section class="cred">
+      <div class="shell">
+        <p>Built with Gemini and Google Cloud for the All Things Agentic Hackathon.</p>
+        <div class="stack">
+          <span>Gemini</span>
+          <span>Vertex AI</span>
+          <span>Cloud Run</span>
+          <span>Firestore</span>
+          <span>Model Armor</span>
+          <span>OpenTelemetry</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="shell">
+      <span>© 2026 Provenance · Enterprise ITAM reconciliation</span>
+      <span><a href="#broker">Risk policy</a> · <a href="#fleet">Fleet architecture</a></span>
+    </div>
+  </footer>
+
+  <script>
+    const data = [
+      ["TIER 0 / INSTANT", "Safe changes, executed now.", "#69e6a4", "Reversible, zero-cost metadata corrections such as software normalization or CMDB field adjustments execute immediately, with evidence and rationale recorded first.", "Executed · ledger entry appended · trace connected"],
+      ["TIER 1 / GRACE WINDOW", "Act now. Reverse on objection.", "#6ce6e1", "Reversible actions execute with a policy-defined grace window. An affected user can object within the window, and the broker rolls back the change without requiring manual remediation.", "Auto-executed · grace deadline active · rollback ready"],
+      ["TIER 2 / HUMAN GATE", "The agent prepares. A human decides.", "#ffc66c", "Irreversible, financial, or destructive actions pause at a designated approval gate. The decision package includes evidence, alternative options, cost impact, and a clear recommendation.", "Awaiting approval · evidence package assembled"],
+      ["TIER 3 / REFUSED", "Some authority is structurally unavailable.", "#ff8397", "Legally binding, self-dealing, and out-of-scope actions are strictly refused. No configuration or model output can create an execution path for a prohibited action.", "Refused · policy hard block · no execution path"]
+    ];
+    const panel = document.getElementById("tier-panel");
+    document.querySelectorAll(".tier-tab").forEach(b => b.addEventListener("click", () => {
+      const d = data[Number(b.dataset.tier)];
+      document.querySelectorAll(".tier-tab").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      panel.style.setProperty("--tier", d[2]);
+      panel.innerHTML = "<div class='number'>" + d[0] + "</div><h3>" + d[1] + "</h3><p>" + d[3] + "</p><div class='outcome'><b>OUTCOME</b> " + d[4] + "</div>";
+    }));
+    document.querySelectorAll(".event").forEach(e => e.addEventListener("click", () => e.classList.toggle("open")));
+  </script>
+</body>
+</html>

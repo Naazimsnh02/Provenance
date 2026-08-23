@@ -69,7 +69,7 @@ steps:
       - --memory=1Gi
       - --timeout=300
       - --concurrency=40
-      - --no-allow-unauthenticated
+      - --allow-unauthenticated
       - --set-env-vars=PROVENANCE_ROOT=/app,STORE_BACKEND=firestore,DRY_RUN=true
       - --set-secrets=API_KEY=provenance-api-key:latest
 
