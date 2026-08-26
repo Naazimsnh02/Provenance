@@ -91,6 +91,7 @@
 
     /* Section defaults & alternating backgrounds */
     section { padding: 60px 0; }
+    section[id] { scroll-margin-top: 88px; }
     .section-alt {
       background: var(--bg-alt);
       border-top: 1px solid var(--line);
@@ -137,7 +138,7 @@
       min-height: calc(100vh - 68px);
       display: flex;
       align-items: center;
-      padding: 64px 0;
+      padding: 28px 0;
       overflow: hidden;
     }
     .hero:before {
@@ -632,8 +633,8 @@
         <div class="hero-grid">
           <div>
             <span class="eyebrow"><i></i>Fortified Enterprise Fleet</span>
-            <h1>Autonomous ITAM reconciliation.<br><span class="gradient">Governed by policy.</span></h1>
-            <p class="lead hero-copy">Provenance resolves the records that your CMDB cannot, then routes every proposed action through an auditable, deterministic four-tier control system.</p>
+            <h1>Eight agents. One broker.<br><span class="gradient">Zero unaudited writes.</span></h1>
+            <p class="lead hero-copy">Provenance is a governed fleet of eight AI agents — spanning data, action and governance planes — that resolves the records your CMDB cannot, then routes every proposed action through an auditable, deterministic four-tier control system.</p>
             <div class="actions">
               <a class="button primary" href="/demo">Launch live demo →</a>
               <a class="button" href="#broker">Explore the control plane</a>
@@ -643,36 +644,41 @@
               <span>Deterministic policy, not model judgment</span>
             </div>
           </div>
-          <aside class="card" aria-label="Example asset reconciliation">
+          <aside class="card" aria-label="Live proposal feed across the fleet">
             <div class="card-head">
-              <span>Resolver / active run</span>
+              <span>Fleet / live proposal feed</span>
               <span class="live">live</span>
             </div>
             <div class="records">
               <div class="record">
-                <span class="source">JAMF</span>
-                <span>macbook-pro-047<small>serial C02Z…91K · seen 2m ago</small></span>
-                <span class="conflict">mismatch</span>
+                <span class="source">RESOLVER</span>
+                <span>asset.identity.merge<small>3 sources · serial exact match</small></span>
+                <span class="tag executed">T0</span>
               </div>
               <div class="record">
-                <span class="source">INTUNE</span>
-                <span>Riya’s MacBook Pro<small>serial C02Z…91K · seen 4m ago</small></span>
-                <span class="conflict">mismatch</span>
+                <span class="source">STEWARD</span>
+                <span>seat.reclaim<small>90d idle · Figma seat</small></span>
+                <span class="tag executed">T1</span>
               </div>
               <div class="record">
-                <span class="source">SNOW</span>
-                <span>MBP-2022-441<small>asset tag · seen 43d ago</small></span>
-                <span class="conflict">stale</span>
+                <span class="source">CUSTODY</span>
+                <span>device.wipe<small>disposal · destructive</small></span>
+                <span class="tag pending">T2</span>
+              </div>
+              <div class="record">
+                <span class="source">RESOLVER</span>
+                <span>proposal.self_approve<small>segregation of duties</small></span>
+                <span class="tag refused">T3</span>
               </div>
             </div>
             <div class="arrow">↓</div>
             <div class="result">
               <div>
-                <strong>Validated asset identity</strong>
-                <p>3 sources · serial exact match · fresh evidence wins</p>
-                <span class="badge">T0 · CMDB FIELD CORRECT</span>
+                <strong>One broker adjudicates every agent</strong>
+                <p>Tier classified against config, never against model output</p>
+                <span class="badge">3 PLANES · 8 AGENTS · 1 LEDGER</span>
               </div>
-              <span class="score">0.98</span>
+              <span class="score">100%</span>
             </div>
           </aside>
         </div>
@@ -929,13 +935,27 @@
       ["TIER 3 / REFUSED", "Some authority is structurally unavailable.", "#ff8397", "Legally binding, self-dealing, and out-of-scope actions are strictly refused. No configuration or model output can create an execution path for a prohibited action.", "Refused · policy hard block · no execution path"]
     ];
     const panel = document.getElementById("tier-panel");
-    document.querySelectorAll(".tier-tab").forEach(b => b.addEventListener("click", () => {
+    const tierTabs = document.querySelectorAll(".tier-tab");
+    function showTier(b) {
       const d = data[Number(b.dataset.tier)];
-      document.querySelectorAll(".tier-tab").forEach(x => x.classList.remove("active"));
+      tierTabs.forEach(x => x.classList.remove("active"));
       b.classList.add("active");
       panel.style.setProperty("--tier", d[2]);
       panel.innerHTML = "<div class='number'>" + d[0] + "</div><h3>" + d[1] + "</h3><p>" + d[3] + "</p><div class='outcome'><b>OUTCOME</b> " + d[4] + "</div>";
+    }
+    let tierTimer = null;
+    function startTierRotation() {
+      clearInterval(tierTimer);
+      tierTimer = setInterval(() => {
+        const activeIndex = Number(document.querySelector(".tier-tab.active").dataset.tier);
+        showTier(tierTabs[(activeIndex + 1) % tierTabs.length]);
+      }, 4000);
+    }
+    tierTabs.forEach(b => b.addEventListener("click", () => {
+      showTier(b);
+      startTierRotation();
     }));
+    startTierRotation();
     document.querySelectorAll(".event").forEach(e => e.addEventListener("click", () => e.classList.toggle("open")));
   </script>
 </body>
