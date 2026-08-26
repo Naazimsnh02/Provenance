@@ -15,3 +15,6 @@ firebase-debug.log
 firestore-debug.log
 ui-debug.log
 .firebase/
+
+# Project alias -- environment-specific, each clone/CI picks its own project
+.firebaserc

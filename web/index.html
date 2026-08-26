@@ -4,6 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Provenance — Decision Ledger</title>
+<link rel="icon" type="image/png" href="/logo.png" />
+<link rel="apple-touch-icon" href="/logo.png" />
 <style>
   :root {
     --bg: #0b0d12;
@@ -248,7 +250,12 @@
 </head>
 <body>
 <header>
-  <h1>Provenance <span>— the reconciliation residual, governed</span></h1>
+  <div style="display: flex; align-items: center; gap: 10px;">
+    <a href="/" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit;">
+      <img src="/logo.png" alt="Provenance" style="width: 28px; height: 28px; border-radius: 6px; object-fit: contain;" />
+      <h1 style="font-size: 16px; margin: 0; letter-spacing: 0.02em;">Provenance <span style="color: var(--muted); font-weight: 400;">— the reconciliation residual, governed</span></h1>
+    </a>
+  </div>
   <div class="authbar">
     <label>API key</label>
     <input id="apiKey" type="password" placeholder="X-API-Key (optional)" />

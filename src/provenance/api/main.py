@@ -197,6 +197,12 @@ async def demo() -> FileResponse:
     return FileResponse(WEB_DIR / "index.html")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon() -> FileResponse:
+    """Serve browser favicon."""
+    return FileResponse(WEB_DIR / "logo.png")
+
+
 # Mounted last: Starlette matches routes in registration order, so the /api
 # and /internal routes above are matched before this catch-all ever sees a
 # request. Serves the single-page demo UI at the Cloud Run root URL.

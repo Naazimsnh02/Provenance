@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Provenance reconciles IT asset data and routes every action through deterministic risk policy.">
   <title>Provenance: Governed ITAM Reconciliation</title>
+  <link rel="icon" type="image/png" href="/logo.png">
+  <link rel="apple-touch-icon" href="/logo.png">
   <style>
     :root {
       --bg: #070d1b;
@@ -56,20 +58,18 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 12px;
       font-size: 18px;
       font-weight: 800;
       letter-spacing: -0.04em;
     }
-    .mark {
-      display: grid;
-      place-items: center;
-      width: 28px;
-      height: 28px;
-      border: 1px solid rgba(134, 173, 255, 0.7);
+    .brand-logo {
+      width: 32px;
+      height: 32px;
       border-radius: 8px;
-      color: var(--cyan);
-      background: rgba(91, 139, 239, 0.14);
+      object-fit: contain;
+      display: block;
+      box-shadow: 0 0 14px rgba(108, 230, 225, 0.25);
     }
     .links {
       display: flex;
@@ -615,7 +615,7 @@
 <body>
   <nav class="nav">
     <div class="shell">
-      <a class="brand" href="#top"><span class="mark">◇</span>Provenance</a>
+      <a class="brand" href="#top"><img class="brand-logo" src="/logo.png" alt="Provenance logo">Provenance</a>
       <div class="links">
         <a href="#broker">Risk engine</a>
         <a href="#fleet">Fleet</a>
@@ -916,7 +916,7 @@
 
   <footer class="footer">
     <div class="shell">
-      <span>© 2026 Provenance · Enterprise ITAM reconciliation</span>
+      <span style="display:inline-flex;align-items:center;gap:8px;"><img src="/logo.png" alt="Provenance" style="width:18px;height:18px;border-radius:4px;vertical-align:middle;"> © 2026 Provenance · Enterprise ITAM reconciliation</span>
       <span><a href="#broker">Risk policy</a> · <a href="#fleet">Fleet architecture</a></span>
     </div>
   </footer>
