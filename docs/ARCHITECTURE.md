@@ -152,7 +152,7 @@ flowchart LR
     F -- "< 0.45" --> H["discard"]
     F -- "0.45 – 0.92" --> I["Gemini 3.7 Flash<br/>≤15% of blocked pairs"]
     I --> J{"contested?"}
-    J -- yes --> K["Gemini 2.5 Pro<br/>escalated pass"]
+    J -- yes --> K["Gemini 3.1 Pro<br/>escalated pass"]
     J -- no --> L["propose merge/split/<br/>correction with evidence"]
     K --> M["flag_contested()<br/>— a correct answer"]
     M --> N["blocks downstream<br/>action-plane agents"]
@@ -209,7 +209,7 @@ flowchart LR
     SCH["Cloud Scheduler<br/>*/15 grace sweep<br/>ingest jobs (paused)"]
     RUN["Cloud Run<br/>provenance<br/>min 0 · max 4 · no-allow-unauth"]
     FS[("Firestore<br/>rules deny update/delete<br/>on ledger")]
-    VX["Vertex AI<br/>Gemini 3.7 Flash / 2.5 Pro<br/>global endpoint"]
+    VX["Vertex AI<br/>Gemini 3.7 Flash / 3.1 Pro<br/>global endpoint"]
     MAS["Model Armor<br/>us-central1"]
     TR["Cloud Trace"]
     SM["Secret Manager<br/>provenance-api-key"]

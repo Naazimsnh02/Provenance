@@ -5,127 +5,213 @@
 </p>
 
 <p>
-  <img alt="Track" src="https://img.shields.io/badge/track-Fortified%20Enterprise%20Fleet-6a4c93?style=flat-square" />
-  <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" />
+  <img alt="Track" src="https://img.shields.io/badge/Track-Fortified%20Enterprise%20Fleet-6a4c93?style=flat-square" />
+  <a href="https://github.com/Naazimsnh02/Provenance"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-Naazimsnh02%2FProvenance-181717?style=flat-square&logo=github&logoColor=white" /></a>
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" />
   <img alt="FastAPI" src="https://img.shields.io/badge/API-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" />
-  <img alt="Gemini" src="https://img.shields.io/badge/model-Gemini%203.7%20Flash-4285F4?style=flat-square&logo=googlegemini&logoColor=white" />
-  <img alt="Google ADK" src="https://img.shields.io/badge/framework-Google%20ADK%20%2B%20GenAI%20SDK-4285F4?style=flat-square&logo=google&logoColor=white" />
-  <img alt="Cloud Run" src="https://img.shields.io/badge/deployed-Cloud%20Run-4285F4?style=flat-square&logo=googlecloud&logoColor=white" />
-  <img alt="Firestore" src="https://img.shields.io/badge/store-Firestore-FFA000?style=flat-square&logo=firebase&logoColor=white" />
-  <img alt="Tests" src="https://img.shields.io/badge/tests-280%20passing-3ecf8e?style=flat-square" />
-  <img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" />
+  <img alt="Gemini" src="https://img.shields.io/badge/Model-Gemini%203.7%20Flash-4285F4?style=flat-square&logo=googlegemini&logoColor=white" />
+  <img alt="Google ADK" src="https://img.shields.io/badge/Framework-Google%20ADK%20%2B%20GenAI%20SDK-4285F4?style=flat-square&logo=google&logoColor=white" />
+  <img alt="Cloud Run" src="https://img.shields.io/badge/Deployed-Cloud%20Run-4285F4?style=flat-square&logo=googlecloud&logoColor=white" />
+  <img alt="Firestore" src="https://img.shields.io/badge/Store-Firestore-FFA000?style=flat-square&logo=firebase&logoColor=white" />
+  <img alt="Tests" src="https://img.shields.io/badge/Tests-280%20passing-3ecf8e?style=flat-square" />
+  <img alt="License" src="https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square" />
 </p>
 
-**A governed fleet of eight AI agents that owns the ITAM reconciliation
-residual — the records deterministic matching engines cannot resolve — and
-acts on the resulting trustworthy data under an explicit, auditable risk
-policy.**
+**Eight governed AI agents that clean up messy enterprise IT asset data and
+act on it safely — with deterministic risk controls, human approvals,
+rollback, and an audit trail that can't be edited or deleted.**
 
 Built for the **All Things Agentic Hackathon** — *Fortified Enterprise Fleet*
 track.
 
 🔗 **Live deployment:** https://provenance-fwmjcbzr2a-uc.a.run.app/
 
+📦 **GitHub repository:** https://github.com/Naazimsnh02/Provenance
+
 🎥 **Demo video:** _[placeholder — link to the ~4 minute demo video]_
+
+<p align="center">
+  <img src="docs/screenshots/Hero.png" alt="Provenance Dashboard" width="100%" />
+</p>
 
 ---
 
 ## The claim
 
-Every ITAM tool on the market stops at flag-or-suggest. ServiceNow's
-Identification and Reconciliation Engine settles source conflicts by static
-numeric precedence regardless of plausibility, and commits to no timeline for
-normalizing unrecognized software. The residual — the pile neither the CMDB
-nor the catalogue will commit to — is worked by hand, at a documented 16+
-hours per month across three people.
+Every IT asset management (ITAM) tool on the market can flag a problem or
+suggest a fix — but stops there. ServiceNow's Identification and
+Reconciliation Engine, for example, resolves conflicting data by a fixed
+numeric ranking of sources, regardless of whether that ranking still makes
+sense, and it has no real plan for cleaning up software it doesn't recognize.
+Whatever's left over — the records neither the CMDB nor the software
+catalogue will commit to — gets worked by hand. At one org, that's a
+documented 16+ hours a month across three people.
 
-Provenance owns that residual, and then *acts* on it:
+Provenance takes ownership of that leftover work, and then actually *acts*
+on it:
 
-- **Agents emit proposals, never direct writes.** A deterministic **Action
-  Broker** classifies each proposal into one of four risk tiers and routes it.
-- **T0** executes immediately · **T1** executes with a grace window and
-  auto-rolls-back on objection · **T2** blocks until a named human approves ·
-  **T3** is refused, with no execution path in the codebase at all.
-- Every proposal and outcome lands in an **append-only Decision Ledger** with
-  its evidence, its reasoning trace and its OpenTelemetry trace id.
+- **Agents only ever propose an action — they never write directly.** A
+  deterministic **Action Broker** looks at every proposal, sorts it into one
+  of four risk tiers, and decides what happens next.
+- **T0** happens immediately · **T1** happens now but with a grace window and
+  automatic rollback if someone objects · **T2** waits for a named human to
+  approve it · **T3** is refused outright — there's no code path that lets it
+  execute at all.
+- Every proposal and its outcome is written to an **append-only Decision
+  Ledger**, along with the evidence behind it, the reasoning trail, and a
+  trace id you can follow in OpenTelemetry.
 
-Tier classification is configuration, not model output. Metric mathematics and
-invariants are code. The model reasons about the residual; it does not
-adjudicate.
+Which risk tier an action gets is decided by configuration, not by the model.
+The math and the rules are ordinary code. The model's job is to reason about
+the messy leftover cases — it never gets the final say.
 
 ---
 
 ## Features and functionality
 
 - **An eight-agent fleet spanning three planes:**
-  - **Data plane** — Resolver (entity resolution), Normalizer (software
-    catalogue), Position (ELP/PVU licensing math)
+  - **Data plane** — Resolver (figures out which records are the same
+    device), Normalizer (cleans up the software catalogue), Position
+    (license math — ELP/PVU)
   - **Action plane** — Custody (chain-of-custody / disposal), Lifecycle
-    (joiner/mover/leaver), Steward (seat reclamation), Renewal (contract
+    (joiner/mover/leaver), Steward (reclaims unused seats), Renewal (contract
     negotiation memory)
-  - **Governance plane** — Attestor (audit evidence packs)
-- **Deterministic-first entity resolution.** Exact-key blocking (serial,
-  hardware UUID, MAC, Azure AD device id) and Fellegi-Sunter scoring resolve
-  the overwhelming majority of candidate pairs before any model call; only the
-  mid-confidence residual (an NFR-budgeted ≤15%) reaches Gemini.
-- **A deterministic Action Broker** that independently re-validates every
-  agent's declared `risk_ceiling` and `allowed_action_kinds` — an agent's
-  self-declaration is never trusted — and classifies proposals against
-  `config/risk_policy.yaml`, never against model output.
-- **Segregation of duties enforced structurally**, not by convention: the
-  approving principal is read only from the authenticated request context,
-  403s if it equals the proposing agent, and the ledger repository exposes
-  `append()` only — no update/delete path exists in code or in Firestore
-  security rules.
-- **Append-only, source-attributed data model.** Every fact carries its
-  `value`, `source`, `observed_at`, `confidence`, `asserted_by` and
-  `rationale_id`; corrections supersede, nothing is destructively updated.
-- **Model Armor guardrails on untrusted content only** (vendor email, contract
-  PDFs, HRIS free text, ticket text) — structured Intune/Jamf/Entra/SCCM API
-  responses are trusted transport and are never screened, avoiding a latency
-  tax on the fleet's highest-volume path. Screening verdicts are themselves
-  ledger entries, and the ledger stores only a reference to the source
-  document, never the untrusted text.
-- **Per-agent write scoping (Agent Identity)** via a `ScopedBackend` gateway —
-  Normalizer cannot write entitlements, and no agent's scope contains `ledger`
-  or `agent_registry`.
+  - **Governance plane** — Attestor (builds audit evidence packs)
+- **Deterministic matching comes first.** Exact identifiers (serial number,
+  hardware UUID, MAC address, Azure AD device id) and statistical scoring
+  resolve almost every pair of records before a model is ever called. Only
+  the genuinely ambiguous middle ground (budgeted at ≤15% of pairs) gets
+  sent to Gemini.
+- **A deterministic Action Broker** that double-checks every agent's claimed
+  `risk_ceiling` and `allowed_action_kinds` itself — it never just trusts
+  what an agent says about its own permissions — and decides the risk tier
+  from `config/risk_policy.yaml`, never from anything the model outputs.
+- **Segregation of duties is built into the structure, not just a rule
+  someone has to remember.** The approving human is read only from the
+  authenticated request, not from anything in the request body; if that
+  person is the same agent that proposed the action, the request is
+  rejected with a 403. The ledger's storage layer only exposes an `append()`
+  method — there is no way to update or delete an entry, in the code or in
+  Firestore's own security rules.
+- **An append-only, fully-sourced data model.** Every fact records its
+  `value`, `source`, `observed_at`, `confidence`, `asserted_by`, and
+  `rationale_id`. Corrections don't overwrite anything — they supersede the
+  old fact, which stays on the record.
+- **Model Armor screens only content it doesn't already trust** — vendor
+  emails, contract PDFs, HR free text, ticket text. Structured API responses
+  from Intune, Jamf, Entra, and SCCM are trusted transport and are never
+  screened, so the fleet's busiest path doesn't pay a latency tax it doesn't
+  need. Every screening decision is itself written to the ledger, which
+  stores only a reference to the source document — never the untrusted text
+  itself.
+- **Each agent can only write what it's scoped to write (Agent Identity)**,
+  enforced through a `ScopedBackend` gateway — Normalizer, for instance,
+  cannot write to entitlements, and no agent can write to `ledger` or
+  `agent_registry`.
 - **An Agent Registry published at startup** (`GET /api/agents`) — every
-  agent's scope, risk ceiling and build state are discoverable, not just
-  documented.
-- **One OpenTelemetry span per proposal**, with `otel_trace_id` carried on the
-  ledger entry and exported to Cloud Trace — the reasoning chain is the audit
-  deliverable, not debug telemetry.
-- **A 15-minute rollback sweeper** for T1 actions: idempotent, auto-restores
-  `before_state` on an objection inside the grace window, settles cleanly
-  after it.
-- **A live demo UI** (`web/index.html`, no build step) — the fleet roster, the
-  proposal queue scoped per agent, and an expandable decision ledger with the
-  full reasoning trace per entry.
-- **Read-only connectors for six real enterprise sources** — ServiceNow,
-  Microsoft Entra ID, Intune, Jamf Pro, SCCM, Okta — plus a fixture-backed demo
-  mode (`connectors/demo.py`) that runs the same connector classes against
-  mock transports, so the full pipeline demos with zero live credentials.
-- **`DRY_RUN` honoured by every executor by construction**: `BaseExecutor`
-  owns `execute()`, subclasses only implement `_apply()`, so a subclass cannot
-  forget to check the flag. This is the switch that makes a pilot against
-  production data safe.
+  agent's scope, risk ceiling, and build status are something you can query,
+  not just something written down in a doc.
+- **One OpenTelemetry trace per proposal**, with the trace id carried onto
+  the ledger entry and exported to Cloud Trace — so the reasoning behind a
+  decision is part of the audit record, not just debug output nobody looks
+  at again.
+- **A rollback sweeper that runs every 15 minutes** for T1 actions. It's
+  idempotent, restores the prior state automatically if someone objects
+  inside the grace window, and simply does nothing once the window has
+  closed cleanly.
+- **A live demo UI** (`web/index.html`, no build step needed) — shows the
+  fleet roster, each agent's proposal queue, and a decision ledger you can
+  expand to see the full reasoning behind any entry.
+- **Read-only connectors for six real enterprise systems** — ServiceNow,
+  Microsoft Entra ID, Intune, Jamf Pro, SCCM, Okta — plus a fixture-backed
+  demo mode (`connectors/demo.py`) that runs the exact same connector code
+  against mock data, so the whole pipeline can be demoed with zero live
+  credentials.
+- **Every executor honours `DRY_RUN` by construction, not by convention.**
+  `BaseExecutor` owns the `execute()` method; a subclass only implements
+  `_apply()`, so there's no way to write a new executor that forgets to
+  check the flag. This is what makes a pilot run against real production
+  data safe.
+
+---
+
+## Screenshots & agent fleet in action
+
+Provenance features a responsive, single-page enterprise operations dashboard (`web/index.html`) allowing operators to inspect agent health, review proposed actions, manage human-in-the-loop approvals, and audit the immutable decision ledger.
+
+### Fleet roster & agent registry
+
+The fleet view provides real-time visibility across all eight specialized agents, displaying their operational planes, active risk ceilings, allowed action kinds, and live proposal queues.
+
+<p align="center">
+  <img src="docs/screenshots/All%20Agents.png" alt="Fleet Roster and Agent Registry" width="100%" />
+</p>
+
+### Data plane agents
+
+#### Resolver — Entity resolution & record matching
+Computes deterministic multi-source match scores using hardware UUIDs, serial numbers, MAC addresses, and Azure AD device IDs. Ambiguous borderline pairs (≤15%) are escalated to Gemini with deterministic fallback.
+
+<p align="center">
+  <img src="docs/screenshots/Resolver.png" alt="Resolver Agent" width="100%" />
+</p>
+
+#### Normalizer — Software catalogue normalization
+Scans unclassified and noisy discovery records, canonicalizes publisher and product names, and generates structured catalogue proposals with review confidence thresholds.
+
+<p align="center">
+  <img src="docs/screenshots/Normalizer.png" alt="Normalizer Agent" width="100%" />
+</p>
+
+#### Position — Effective License Position (ELP) & PVU math
+Evaluates software installation inventory against purchased license entitlements, calculating compliance balances, license shortages, and exposure under complex metrics (PVU, per-core, named user).
+
+<p align="center">
+  <img src="docs/screenshots/Position.png" alt="Position Agent" width="100%" />
+</p>
+
+### Action plane agents
+
+#### Custody — Chain of custody & disposal verification
+Monitors hardware lifecycle transitions from procurement to disposal, identifying broken custody chains and missing logistics milestones before assets are decommissioned.
+
+<p align="center">
+  <img src="docs/screenshots/Custody.png" alt="Custody Agent" width="100%" />
+</p>
+
+#### Lifecycle — Joiner, mover & leaver automation
+Correlates HR directory status with device assignments, flagging departed employees with active unreturned hardware and orchestrating automated reclamation workflows.
+
+<p align="center">
+  <img src="docs/screenshots/Lifecycle.png" alt="Lifecycle Agent" width="100%" />
+</p>
+
+### Governance plane agents
+
+#### Attestor — Audit evidence packs & governance verification
+Compiles verifiable, signed audit evidence packs linking immutable ledger records, rationale documents, and OpenTelemetry trace IDs for compliance auditors.
+
+<p align="center">
+  <img src="docs/screenshots/Attestor.png" alt="Attestor Agent" width="100%" />
+</p>
 
 ---
 
 ## Architecture
 
-Three planes, eight agents, one broker, one append-only ledger.
+Three planes, eight agents, one broker, one ledger that only ever grows.
 
 ![Provenance architecture diagram](docs/images/architecture.png)
 
-**The load-bearing claim.** There is exactly one arrow from the fleet to the
-executors, and it goes through the broker. An agent is constructed with an
-`AgentGateway`, which exposes `submit()` and a *scoped* store view — there is
-no unscoped backend in an agent's object graph to reach for, so "the agent
-wrote directly" is not a mistake that can be made without adding a constructor
-argument that does not exist.
+**The one claim that matters most.** There is exactly one path from the
+agent fleet to anything that actually executes, and it runs through the
+broker. Every agent is built with an `AgentGateway`, which only exposes
+`submit()` and a *scoped* view of the data store — there is no unscoped
+backend anywhere in an agent's object graph to fall back on. "The agent
+wrote directly to the system" isn't a mistake you could make by accident;
+you'd have to add a constructor argument that doesn't exist.
 
-### GEAP boundaries — in code, not on a slide
+### Governance boundaries — enforced in code, not just described in a slide
 
 | Boundary | Enforced in | What it makes impossible |
 |---|---|---|
@@ -141,7 +227,7 @@ argument that does not exist.
 
 | Layer | Technology |
 |---|---|
-| Model | Gemini 3.7 Flash (residual reasoning), Gemini 2.5 Pro (escalated/contested pass) |
+| Model | Gemini 3.7 Flash (residual reasoning), Gemini 3.1 Pro (escalated/contested pass) |
 | Agent framework | Google ADK, Google GenAI SDK |
 | API | FastAPI, Uvicorn, async throughout |
 | Data model | Pydantic v2 |
@@ -155,53 +241,54 @@ argument that does not exist.
 
 ## Data sources
 
-- **ServiceNow** — live instance; read *and* write-back (Table API, `cmdb_ci`
-  corrections with `work_notes` rationale), proven end-to-end including
-  rollback against a real record.
-- **Microsoft Entra ID + Intune** — Graph API connectors, built and
-  unit-tested against fixtures.
+- **ServiceNow** — a live instance; both reads *and* write-backs (Table API,
+  `cmdb_ci` corrections with `work_notes` explaining why), proven end-to-end
+  including rollback against a real record.
+- **Microsoft Entra ID + Intune** — Graph API connectors, built and tested
+  against fixtures.
 - **Jamf Pro** — JPAPI connector (OAuth2 client-credentials), built and
-  unit-tested against fixtures.
-- **SCCM** — read-only ODBC connector against the site database, built and
-  unit-tested against fixtures.
-- **Okta** — `/api/v1/logs` connector, built and unit-tested against fixtures.
+  tested against fixtures.
+- **SCCM** — a read-only ODBC connector against the site database, built and
+  tested against fixtures.
+- **Okta** — a connector against `/api/v1/logs`, built and tested against
+  fixtures.
 - **Synthetic estate** (`make seed`) — a generated ITAM estate (devices,
-  source records, software installs, seats, contracts, people) shaped to
+  source records, software installs, seats, contracts, people), shaped to
   exercise every governance path without touching a real tenant.
-- **Demo mode** (`connectors/demo.py`) — the real connector classes run
-  against mocked HTTP transports shaped like each vendor API, so the full
-  five-source pipeline is demonstrable with zero live credentials.
+- **Demo mode** (`connectors/demo.py`) — the real connector classes, run
+  against mocked HTTP responses shaped like each vendor's API, so the full
+  five-source pipeline can be shown off with zero live credentials.
 
 ## Findings and learnings
 
-- Measured on the live estate: **124 candidate pairs → 66 deterministic
-  merges → 1 Gemini call** — a 0.8% residual against the 15% NFR budget the
+- On the live estate: **124 candidate pairs → 66 resolved deterministically
+  → only 1 call to Gemini** — a 0.8% residual, well inside the 15% budget the
   architecture was designed around.
-- Fact resolution scores `confidence × source_weight × recency_decay` rather
-  than static source precedence. That third term is the departure from
-  ServiceNow's IRE, and it is what catches the *ghost asset* case: a
-  high-precedence source that last saw a device 400 days ago correctly loses
-  to a lower-precedence source that saw it this morning.
-- Custody-chain verification against the seed estate correctly flagged 3
-  broken chains, each missing an `in_transit` or `received_by_vendor` event.
-- Segregation-of-duties is enforced at the API layer, not just documented: an
-  agent proposing a T2 action and then attempting to approve it as itself
-  gets a 403; approving with no principal at all gets a 401.
-- A real detection gap, found and left honestly documented rather than
-  silently patched: `block_candidates()` never blocks on
-  `azure_ad_device_id`, and Entra's `/devices` API exposes no serial number —
-  so a live Entra record with no serial anywhere in its cluster would never
-  even become a candidate pair with its Intune counterpart. Documented as work
-  for the precision harness once Entra has live credentials.
-- Lifecycle's leaver classification correctly holds on rehires and
-  contractor-to-FTE conversions via one detection signal on `Person`, but an
-  internal transfer misfiled as a termination has **no queryable signal** in
-  the model at all — handled with an explicit override list rather than a
-  false sense of automatic coverage.
-- `purchase.order.place` is jointly declared by three agents in
-  `allowed_action_kinds` and deliberately left **governed but unimplemented**
-  — proving the broker's policy surface is independent of which executors
-  happen to exist yet.
+- Facts are scored as `confidence × source_weight × recency_decay`, rather
+  than by a fixed source ranking. That recency term is the key difference
+  from ServiceNow's IRE, and it's what catches the *ghost asset* case: a
+  normally-trusted source that hasn't seen a device in 400 days correctly
+  loses out to a less-trusted source that saw it this morning.
+- Checking custody chains against the seed estate correctly caught 3 broken
+  chains, each missing an `in_transit` or `received_by_vendor` event.
+- Segregation of duties is enforced at the API layer, not just documented:
+  an agent that proposes a T2 action and then tries to approve it as itself
+  gets a 403; approving with no identity at all gets a 401.
+- One real gap, found and left honestly documented rather than quietly
+  patched over: `block_candidates()` never blocks on `azure_ad_device_id`,
+  and Entra's `/devices` API doesn't expose a serial number — so a live
+  Entra record with no serial anywhere in its cluster would never even be
+  considered against its Intune counterpart. Left as follow-up work for the
+  precision harness once Entra has live credentials.
+- Lifecycle's leaver detection correctly holds off on rehires and
+  contractor-to-FTE conversions using one signal on `Person`, but an
+  internal transfer that got misfiled as a termination has **no signal in
+  the data at all** to catch it — handled today with an explicit override
+  list rather than pretending it's fully automatic.
+- `purchase.order.place` is claimed by three different agents in
+  `allowed_action_kinds` and deliberately left **governed but not yet
+  implemented** — proof that the broker's policy surface doesn't depend on
+  which executors happen to exist yet.
 
 ---
 
@@ -210,10 +297,10 @@ argument that does not exist.
 ### Local, with no Google Cloud account
 
 The whole stack runs against an in-memory document store, so the models, the
-broker, the ledger and the tests need no cloud project at all.
+broker, the ledger, and the tests don't need a cloud project at all.
 
 ```bash
-git clone <repo-url> && cd Provenance
+git clone https://github.com/Naazimsnh02/Provenance.git && cd Provenance
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 make install                                        # pip install -e ".[dev]"
 cp .env.example .env
@@ -224,7 +311,7 @@ Requires **Python 3.11+**.
 
 ### Local, against the Firestore emulator
 
-Exercises the real Firestore client, the real query surface and the real
+Exercises the real Firestore client, the real query surface, and the real
 security rules.
 
 ```bash
@@ -233,8 +320,8 @@ make test-emulator     # the same suite, FIRESTORE_EMULATOR_HOST=localhost:8085
 ```
 
 Requires a **JDK 21+** on `PATH` (both the Firebase and `gcloud` emulators
-refuse to start on anything older). `make test` against the in-memory backend
-is the fallback when no JDK is available.
+refuse to start on anything older). If you don't have a JDK handy,
+`make test` against the in-memory backend still works.
 
 ### Against a real Google Cloud project
 
@@ -255,11 +342,11 @@ make seed       # synthetic estate
 make run        # http://localhost:8080
 ```
 
-**`GOOGLE_CLOUD_LOCATION=global` is not a typo.** The Gemini 3.x models are
-served from the global Vertex endpoint only — `gemini-3.7-flash` returns 404 in
-`us-central1`. This knob feeds the `genai` client alone; the Cloud Run region
-and `MODEL_ARMOR_LOCATION` are set separately, and Model Armor *is* regional
-with no global endpoint.
+**`GOOGLE_CLOUD_LOCATION=global` is not a typo.** Gemini 3.x models are only
+served from the global Vertex endpoint — `gemini-3.7-flash` returns a 404 in
+`us-central1`. This setting only affects the `genai` client; the Cloud Run
+region and `MODEL_ARMOR_LOCATION` are set separately, since Model Armor *is*
+regional and has no global endpoint.
 
 Open `http://localhost:8080/` for the demo UI, or `http://localhost:8080/docs`
 for the generated OpenAPI explorer. See [API and demo UI](#api-and-demo-ui)
@@ -300,19 +387,21 @@ make smoke            # a signed request against the deployed URL
 ```
 
 **The service is deployed `--no-allow-unauthenticated`,** so every request
-needs both a Google identity token *and* the `X-API-Key` header. The two gates
-answer different questions — IAM says the caller may reach the service, the
-key says the caller knows this deployment's secret.
+needs both a Google identity token *and* the `X-API-Key` header. These
+answer two different questions — IAM says the caller is allowed to reach the
+service at all; the key says the caller actually knows this deployment's
+secret.
 
-> **`/healthz` is not reachable on Cloud Run.** The Google Front End answers it
-> before the request reaches the container. Point probes and uptime checks at
+> **`/healthz` doesn't work on Cloud Run.** Google's front end answers it
+> before the request ever reaches the container. Point health checks at
 > **`/livez`** instead.
 
-`DRY_RUN=true` is the default and must stay on for any deployment pointed at
-production data: the broker classifies, routes and logs, and no executor
-writes anything. Every executor honours it by construction —
-`BaseExecutor.execute()` is not overridden, so a subclass never sees the flag
-and cannot forget to check it.
+`DRY_RUN=true` is the default, and it must stay on for any deployment
+pointed at real production data: the broker still classifies, routes, and
+logs everything — it just doesn't let any executor actually write anything.
+Every executor honours this by construction: `BaseExecutor.execute()` can't
+be overridden, so a subclass never even sees the flag and can't forget to
+check it.
 
 ---
 
@@ -343,10 +432,10 @@ web/               single-page demo UI (fleet, proposal queue, ledger)
 
 ## Configuration
 
-`.env` holds environment-scoped knobs. `config/*.yaml` holds **governance**
-configuration — the tier table, fact resolution weights, Steward's guardrails.
-The split is deliberate: changing a risk tier is a reviewed governance change,
-not a deployment setting.
+`.env` holds environment-level settings. `config/*.yaml` holds the
+**governance** settings — the risk tier table, fact-resolution weights,
+Steward's guardrails. That split is deliberate: changing a risk tier is a
+reviewed governance decision, not just a deployment tweak.
 
 | Knob | Default | Meaning |
 |---|---|---|
@@ -372,17 +461,17 @@ agent ──emit──▶ ActionBroker.submit()
                              └── T3  REFUSED — no execution path exists
 ```
 
-The agent's own `risk_ceiling` and `allowed_action_kinds` are never read from
-the proposal. The broker looks the agent up in `agents/registry.py`, so a
-buggy or compromised agent cannot widen its own scope by asserting a wider
-one.
+The broker never reads an agent's own claimed `risk_ceiling` or
+`allowed_action_kinds` off the proposal itself. It looks the agent up in
+`agents/registry.py` instead, so a buggy or compromised agent can't just
+claim a wider scope than it actually has.
 
-A refusal is an outcome, not an exception: every rejected proposal gets a
-status and a ledger entry naming which check failed.
+A refusal is a normal outcome, not an error: every rejected proposal gets a
+status and a ledger entry naming exactly which check failed it.
 
 ## API and demo UI
 
-`src/provenance/api/main.py` runs the full API surface on FastAPI, and mounts
+`src/provenance/api/main.py` runs the full API on FastAPI, and serves
 `web/index.html` — a single page, no build step — at the root URL.
 
 | Route | Purpose |
@@ -396,18 +485,18 @@ status and a ledger entry naming which check failed.
 | `POST /internal/sweep/grace` | the 15-minute rollback sweeper (Cloud Scheduler in prod) |
 | `POST /internal/ingest/{source}` · `/api/attestor/packs...` | connector ingestion and evidence-pack endpoints |
 
-**Two headers, and why they exist rather than being read from a body:**
+**Two headers, and why they aren't just read from the request body:**
 
-- `X-API-Key` — gates the whole surface when `API_KEY` is set in `.env`, so
-  stray traffic cannot drain credits on a public Cloud Run URL. Empty by
+- `X-API-Key` — locks down the whole API when `API_KEY` is set in `.env`, so
+  stray traffic can't run up a bill against a public Cloud Run URL. Empty by
   default for local dev.
-- `X-Principal` — the authenticated human approving/rejecting/objecting to a
-  proposal. This build sits behind no IAP/OIDC identity provider, so the
-  header stands in for the authenticated request context; a production
-  deployment behind Cloud Run IAM or Identity-Aware Proxy would swap
-  `api/deps.py::require_principal` for one reading the platform-verified
-  identity instead. No request body schema declares an `approver_principal`
-  field.
+- `X-Principal` — identifies the human approving, rejecting, or objecting to
+  a proposal. This build doesn't sit behind an IAP/OIDC identity provider,
+  so this header stands in for that; a production deployment behind Cloud
+  Run IAM or Identity-Aware Proxy would swap `api/deps.py::require_principal`
+  for something that reads the platform-verified identity instead. No
+  request body ever declares an `approver_principal` field — it's not a
+  value the caller gets to supply.
 
 The demo UI's top bar asks for both and remembers them in `localStorage`.
 
@@ -417,13 +506,15 @@ The demo UI's top bar asks for both and remembers them in `localStorage`.
 score = confidence × source_weight[source] × 0.5 ** (age_days / half_life_days)
 ```
 
-The current value of an attribute is the highest-scoring non-superseded fact.
-Precedence is one term of three, which is the departure from static IRE
-precedence: a high-precedence source that last saw a device 400 days ago
-loses to a lower-precedence source that saw it this morning.
+Whichever fact scores highest, among the ones not yet superseded, is treated
+as the current value of that attribute. Source ranking is only one of three
+factors — that's the key difference from ServiceNow's static IRE precedence:
+a normally high-precedence source that hasn't seen a device in 400 days
+loses out to a lower-precedence source that saw it this morning.
 
-Corrections **supersede**; nothing is destructively updated. The fact a
-source got wrong stays readable, still naming the source.
+Corrections **supersede** old facts; nothing is ever destructively
+overwritten. Whatever a source got wrong stays on the record, still
+attributed to that source.
 
 ## Tests
 
@@ -433,10 +524,10 @@ make test-emulator               # same suite against the Firestore emulator
 pytest tests/test_config.py -q   # a single file
 ```
 
-280 tests across the model layer, the broker's tier policy and rollback
-mechanics, the Resolver/Normalizer/Custody agents, agent identity scoping,
-Model Armor's trusted/untrusted split, and structural segregation-of-duties
-enforcement at the API layer.
+280 tests, covering the model layer, the broker's tier policy and rollback
+mechanics, the Resolver/Normalizer/Custody agents, per-agent write scoping,
+Model Armor's trusted/untrusted split, and segregation-of-duties enforcement
+at the API layer.
 
 ---
 

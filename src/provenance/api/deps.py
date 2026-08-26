@@ -4,12 +4,19 @@ Two things worth being explicit about, because they are what makes the API
 layer match the invariants stated in PRD §9 rather than merely gesturing at
 them:
 
-**API key gates the surface.** Cloud Run URLs are public once deployed with
-`--allow-unauthenticated`; the 1G cut-line is "secure the public Cloud Run URL
-(API key or IAM) so stray traffic cannot drain credits." When `API_KEY` is
-set, every `/api/*` and `/internal/*` request must carry a matching
-`X-API-Key` header. Left unset -- the default for local dev against the
-in-memory backend -- the check is a no-op.
+**API key gates writes, not reads.** Cloud Run URLs are public once deployed
+with `--allow-unauthenticated`; the 1G cut-line is "secure the public Cloud
+Run URL (API key or IAM) so stray traffic cannot drain credits." When
+`API_KEY` is set, every mutating (`POST`/`PATCH`/`DELETE`) `/api/*` and
+`/internal/*` request must carry a matching `X-API-Key` header -- that's what
+protects against random traffic triggering sweeps, ingest runs, or
+approve/reject calls. `GET` requests are always allowed through unchecked:
+the public `/demo` page has no way to hand out a secret to anonymous
+visitors, and `DRY_RUN=true` already guarantees no external write happens
+regardless, so gating reads bought no safety and only broke the demo for
+everyone who didn't have the key. Left unset entirely -- the default for
+local dev against the in-memory backend -- the check is a no-op for every
+method.
 
 **The approver principal never comes from the request body.** PRD §9 requires
 `approver_principal` to be read from "the authenticated request context only."
@@ -56,6 +63,8 @@ async def require_api_key(
 ) -> None:
     settings: Settings = request.app.state.settings
     if not settings.api_key:
+        return
+    if request.method == "GET":
         return
     if x_api_key != settings.api_key:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing or invalid X-API-Key")

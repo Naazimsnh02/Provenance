@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     google_cloud_location: str = "global"
     google_genai_use_vertexai: bool = True
     gemini_model: str = "gemini-3.7-flash"
-    gemini_model_escalated: str = "gemini-2.5-pro"
+    gemini_model_escalated: str = "gemini-3.1-pro-preview"
 
     # Firestore
     firestore_database: str = "(default)"

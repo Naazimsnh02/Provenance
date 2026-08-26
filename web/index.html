@@ -192,6 +192,8 @@
     border-bottom: 1px solid var(--border);
     padding: 9px 0;
     font-size: 12.5px;
+    max-width: 100%;
+    box-sizing: border-box;
   }
   .ledger-entry:last-child { border-bottom: none; }
   .ledger-entry .head {
@@ -218,6 +220,10 @@
     font-family: var(--mono);
     font-size: 11.5px;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    max-width: 100%;
+    box-sizing: border-box;
   }
   .ledger-entry.open .trace { display: block; }
   .filters { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -229,7 +235,7 @@
     border-radius: 6px;
     font-size: 11.5px;
   }
-  .scroll { max-height: 520px; overflow-y: auto; padding-right: 4px; }
+  .scroll { max-height: 520px; overflow-y: auto; overflow-x: hidden; padding-right: 4px; }
   .toast {
     position: fixed;
     bottom: 20px;
@@ -253,7 +259,7 @@
   <div style="display: flex; align-items: center; gap: 10px;">
     <a href="/" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit;">
       <img src="/logo.png" alt="Provenance" style="width: 28px; height: 28px; border-radius: 6px; object-fit: contain;" />
-      <h1 style="font-size: 16px; margin: 0; letter-spacing: 0.02em;">Provenance <span style="color: var(--muted); font-weight: 400;">— the reconciliation residual, governed</span></h1>
+      <h1 style="font-size: 16px; margin: 0; letter-spacing: 0.02em;">Provenance <span style="color: var(--muted); font-weight: 400;">- Governed Agentic ITAM</span></h1>
     </a>
   </div>
   <div class="authbar">
@@ -412,6 +418,7 @@ function selectAgent(agentId) {
   selectedAgentId = agentId;
   renderFleetRows();
   renderAgentHeader();
+  $('funnelCard').style.display = 'none';
   loadProposals();
   loadLedger();
 }
