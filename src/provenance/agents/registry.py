@@ -6,11 +6,7 @@ broker ignores that declaration entirely — it looks the agent up here instead.
 Trusting a proposal's own account of what its author may do would make the
 scoping decorative.
 
-All eight agents are registered. Five of them are `stub` in Phase 1: specified,
-scoped, discoverable, and not implemented. Listing only what shipped would hide
-the fleet's shape; marking the rest `stub` shows it honestly.
-
-PRD §2.1, §6, Appendix A.
+All eight agents are registered and built.
 """
 
 from __future__ import annotations
@@ -77,18 +73,19 @@ FLEET: dict[str, AgentDescriptor] = {
     ),
     "position": AgentDescriptor(
         agent_id="position",
-        agent_version="0.0.0",
+        agent_version="1.0.0",
         plane="data",
         risk_ceiling=2,
         allowed_action_kinds=frozenset({"elp.recompute", "purchase.order.place"}),
-        build_state="stub",
-        summary="Effective license position. Specified in PRD §6.3; not built in Phase 1.",
+        build_state="built",
+        summary="Effective license position: metric-aware consumption over installs and "
+        "host data, with product-use-rights and coverage checks.",
         write_scope=frozenset({"elp"}),
     ),
     # ---------------- action plane ----------------
     "lifecycle": AgentDescriptor(
         agent_id="lifecycle",
-        agent_version="0.0.0",
+        agent_version="1.0.0",
         plane="action",
         risk_ceiling=2,
         allowed_action_kinds=frozenset(
@@ -101,33 +98,35 @@ FLEET: dict[str, AgentDescriptor] = {
                 "device.wipe",
             }
         ),
-        build_state="stub",
-        summary="Joiner / mover / leaver. Specified in PRD §6.4; not built in Phase 1.",
+        build_state="built",
+        summary="Joiner / mover / leaver lifecycle, including rehire and "
+        "contractor-to-FTE transitions.",
         write_scope=frozenset({"seats", "assets"}),
     ),
     "steward": AgentDescriptor(
         agent_id="steward",
-        agent_version="0.0.0",
+        agent_version="1.0.0",
         plane="action",
         risk_ceiling=2,
         allowed_action_kinds=frozenset(
             {"saas.seat.suspend", "license.reclaim_paid", "cmdb.ci.retire"}
         ),
-        build_state="stub",
-        summary="Utilisation and reclaim. Specified in PRD §6.5; not built in Phase 1.",
-        write_scope=frozenset({"seats"}),
+        build_state="built",
+        summary="Utilisation and reclaim: suspends idle seats with a rollback window.",
+        write_scope=frozenset({"seats", "assets"}),
     ),
     "renewal": AgentDescriptor(
         agent_id="renewal",
-        agent_version="0.0.0",
+        agent_version="1.0.0",
         plane="action",
         risk_ceiling=2,
         allowed_action_kinds=frozenset(
             {"renewal.draft", "vendor.email.send", "purchase.order.place"}
         ),
-        build_state="stub",
-        summary="Contract and vendor cycle. Specified in PRD §6.6; not built in Phase 1.",
-        write_scope=frozenset({"contracts"}),
+        build_state="built",
+        summary="Contract and vendor cycle: decision-window scan, deterministic "
+        "renewal recommendation, and a per-vendor negotiation memory.",
+        write_scope=frozenset({"contracts", "negotiation_memory"}),
     ),
     "custody": AgentDescriptor(
         agent_id="custody",
@@ -142,13 +141,13 @@ FLEET: dict[str, AgentDescriptor] = {
     # ---------------- governance plane ----------------
     "attestor": AgentDescriptor(
         agent_id="attestor",
-        agent_version="0.0.0",
+        agent_version="1.0.0",
         plane="governance",
         risk_ceiling=0,
         allowed_action_kinds=frozenset({"evidence.assemble"}),
-        build_state="stub",
-        summary="Evidence assembly. Specified in PRD §6.8; not built in Phase 1.",
-        write_scope=frozenset(),
+        build_state="built",
+        summary="Evidence assembly over the ledger for audit-ready attestations.",
+        write_scope=frozenset({"evidence_packs"}),
     ),
 }
 

@@ -25,13 +25,16 @@ from provenance.store.repositories import (
     CustodyEventRepository,
     ElpRepository,
     EntitlementRepository,
+    EvidencePackRepository,
     InvariantViolation,
+    NegotiationMemoryRepository,
     PersonRepository,
     ProposalRepository,
     RawInstallRepository,
     SeatRepository,
     SoftwareTitleRepository,
     SourceRecordRepository,
+    UsageSignalRepository,
 )
 from provenance.store.resolution import fact_score, recency_decay, resolve_all, resolve_attribute
 
@@ -54,6 +57,9 @@ class Stores:
     source_records: SourceRecordRepository
     registry: AgentRegistryRepository
     ledger: LedgerStore
+    evidence_packs: EvidencePackRepository
+    usage_signals: UsageSignalRepository
+    negotiation_memory: NegotiationMemoryRepository
 
     @classmethod
     def from_backend(cls, backend: DocumentBackend) -> Stores:
@@ -72,6 +78,9 @@ class Stores:
             source_records=SourceRecordRepository(backend),
             registry=AgentRegistryRepository(backend),
             ledger=LedgerStore(backend),
+            evidence_packs=EvidencePackRepository(backend),
+            usage_signals=UsageSignalRepository(backend),
+            negotiation_memory=NegotiationMemoryRepository(backend),
         )
 
     @classmethod
@@ -93,10 +102,12 @@ __all__ = [
     "DocumentNotFoundError",
     "ElpRepository",
     "EntitlementRepository",
+    "EvidencePackRepository",
     "FirestoreBackend",
     "InMemoryBackend",
     "InvariantViolation",
     "LedgerStore",
+    "NegotiationMemoryRepository",
     "PersonRepository",
     "ProposalRepository",
     "RawInstallRepository",
@@ -104,6 +115,7 @@ __all__ = [
     "SoftwareTitleRepository",
     "SourceRecordRepository",
     "Stores",
+    "UsageSignalRepository",
     "build_backend",
     "build_client",
     "fact_score",

@@ -68,13 +68,36 @@
   button.primary { background: var(--accent); border-color: var(--accent); color: #06111f; font-weight: 600; }
   button.danger { border-color: var(--danger); color: var(--danger); }
   button:disabled { opacity: 0.4; cursor: default; }
-  main {
+  main.layout {
     max-width: 1400px;
     margin: 0 auto;
     padding: 20px 24px 60px;
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+  }
+  .sidebar {
+    width: 280px;
+    flex: 0 0 280px;
+    position: sticky;
+    top: 76px;
+  }
+  .content {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .two-col {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 20px;
+  }
+  @media (max-width: 900px) {
+    main.layout { flex-direction: column; }
+    .sidebar { width: 100%; flex-basis: auto; position: static; }
+    .two-col { grid-template-columns: 1fr; }
   }
   section.wide { grid-column: 1 / -1; }
   .card {
@@ -95,14 +118,20 @@
   }
   .fleet-row {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 7px 0;
-    border-bottom: 1px solid var(--border);
+    flex-direction: column;
+    gap: 4px;
+    padding: 9px 10px;
+    border-radius: 8px;
     font-size: 12.5px;
+    cursor: pointer;
+    border: 1px solid transparent;
   }
-  .fleet-row:last-child { border-bottom: none; }
+  .fleet-row:hover { border-color: var(--border); background: var(--panel-2); }
+  .fleet-row.selected { border-color: var(--accent); background: rgba(91,157,255,0.08); }
+  .fleet-row .fleet-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .fleet-row .fleet-summary { color: var(--muted); font-size: 11px; }
   .fleet-name { font-family: var(--mono); }
+  .agent-header-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .badge {
     font-size: 10px;
     padding: 2px 7px;
@@ -111,8 +140,6 @@
     letter-spacing: 0.04em;
     font-weight: 600;
   }
-  .badge.built { background: rgba(62,207,142,0.15); color: var(--t0); }
-  .badge.stub { background: rgba(139,147,163,0.15); color: var(--muted); }
   .badge.plane-data { background: rgba(91,157,255,0.15); color: var(--accent); }
   .badge.plane-action { background: rgba(255,159,91,0.15); color: var(--t2); }
   .badge.plane-governance { background: rgba(255,91,110,0.15); color: var(--t3); }
@@ -231,51 +258,62 @@
   </div>
 </header>
 
-<main>
-  <section class="card wide">
+<main class="layout">
+  <nav class="sidebar card">
     <h2>Fleet <span class="small muted" id="fleetSummary"></span></h2>
     <div id="fleet"></div>
-  </section>
+  </nav>
 
-  <section class="card wide" id="funnelCard" style="display:none">
-    <h2>Resolver / Normalizer funnel <span class="small muted">candidates → blocked → deterministic → residual → human queue</span></h2>
-    <div class="funnel-grid" id="funnelGrid"></div>
-  </section>
+  <div class="content">
+    <section class="card">
+      <div class="agent-header-top">
+        <h2 id="agentHeaderTitle" style="margin:0">All agents</h2>
+        <button id="runSelectedBtn" style="display:none">Run</button>
+      </div>
+      <div class="small muted" id="agentHeaderBody">Selecting an agent in the fleet list scopes proposals, the ledger and the funnel below to it.</div>
+    </section>
 
-  <section class="card">
-    <h2>Proposal queue</h2>
-    <div class="filters">
-      <select id="tierFilter">
-        <option value="">all tiers</option>
-        <option value="0">T0</option>
-        <option value="1">T1</option>
-        <option value="2">T2</option>
-        <option value="3">T3</option>
-      </select>
-      <select id="statusFilter">
-        <option value="">all statuses</option>
-        <option value="pending">pending</option>
-        <option value="auto_executed">auto_executed (T1 window open)</option>
-        <option value="awaiting_approval">awaiting_approval (T2 gate)</option>
-        <option value="executed">executed</option>
-        <option value="approved">approved</option>
-        <option value="rejected">rejected</option>
-        <option value="rolled_back">rolled_back</option>
-        <option value="refused">refused</option>
-        <option value="failed">failed</option>
-      </select>
+    <section class="card" id="funnelCard" style="display:none">
+      <h2>Funnel <span class="small muted" id="funnelSubtitle"></span></h2>
+      <div class="funnel-grid" id="funnelGrid"></div>
+    </section>
+
+    <div class="two-col">
+      <section class="card">
+        <h2>Proposal queue</h2>
+        <div class="filters">
+          <select id="tierFilter">
+            <option value="">all tiers</option>
+            <option value="0">T0</option>
+            <option value="1">T1</option>
+            <option value="2">T2</option>
+            <option value="3">T3</option>
+          </select>
+          <select id="statusFilter">
+            <option value="">all statuses</option>
+            <option value="pending">pending</option>
+            <option value="auto_executed">auto_executed (T1 window open)</option>
+            <option value="awaiting_approval">awaiting_approval (T2 gate)</option>
+            <option value="executed">executed</option>
+            <option value="approved">approved</option>
+            <option value="rejected">rejected</option>
+            <option value="rolled_back">rolled_back</option>
+            <option value="refused">refused</option>
+            <option value="failed">failed</option>
+          </select>
+        </div>
+        <div class="scroll" id="proposals"><div class="empty">Refresh to load proposals.</div></div>
+      </section>
+
+      <section class="card">
+        <h2>Decision ledger <span class="small muted">reasoning trace, expandable</span></h2>
+        <div class="filters">
+          <input id="ledgerAction" placeholder="action_kind" />
+        </div>
+        <div class="scroll" id="ledger"><div class="empty">Refresh to load the ledger.</div></div>
+      </section>
     </div>
-    <div class="scroll" id="proposals"><div class="empty">Refresh to load proposals.</div></div>
-  </section>
-
-  <section class="card">
-    <h2>Decision ledger <span class="small muted">reasoning trace, expandable</span></h2>
-    <div class="filters">
-      <input id="ledgerAgent" placeholder="agent_id" />
-      <input id="ledgerAction" placeholder="action_kind" />
-    </div>
-    <div class="scroll" id="ledger"><div class="empty">Refresh to load the ledger.</div></div>
-  </section>
+  </div>
 </main>
 
 <script>
@@ -322,32 +360,68 @@ async function api(path, opts) {
 
 // ---------------------------------------------------------------- fleet ---
 
+let agentsCache = [];
+let selectedAgentId = null; // null = "All agents", no agent_id filter applied
+
 async function loadFleet() {
   try {
-    const agents = await api('/api/agents');
-    const built = agents.filter((a) => a.build_state === 'built').length;
-    $('fleetSummary').textContent = `${built} built / ${agents.length} total — the other ${agents.length - built} are specified, not faked`;
-    $('fleet').innerHTML = agents.map((a) => `
-      <div class="fleet-row">
-        <div>
-          <span class="fleet-name">${a.agent_id}</span>
-          <span class="badge plane-${a.plane}">${a.plane}</span>
-          <span class="badge ${a.build_state}">${a.build_state}</span>
-          <span class="muted">— ${a.summary}</span>
-        </div>
-        <div>
-          ${a.build_state === 'built'
-            ? `<button data-run="${a.agent_id}">Run</button>`
-            : `<span class="small muted">not built</span>`}
-        </div>
-      </div>
-    `).join('');
-    $('fleet').querySelectorAll('[data-run]').forEach((btn) => {
-      btn.addEventListener('click', () => runAgent(btn.getAttribute('data-run')));
-    });
+    agentsCache = await api('/api/agents');
+    $('fleetSummary').textContent = `${agentsCache.length} agents`;
+    renderFleetRows();
+    renderAgentHeader();
   } catch (e) {
     toast('fleet: ' + e.message, true);
   }
+}
+
+function agentLabel(id) {
+  if (!id || id.includes('@') || id.includes('.')) return id;
+  return id.charAt(0).toUpperCase() + id.slice(1);
+}
+
+function renderFleetRows() {
+  const allRow = `
+    <div class="fleet-row${selectedAgentId === null ? ' selected' : ''}" data-select="">
+      <div class="fleet-top"><span class="fleet-name">All agents</span></div>
+      <div class="fleet-summary">Unfiltered proposals &amp; ledger</div>
+    </div>
+  `;
+  const rows = agentsCache.map((a) => `
+    <div class="fleet-row${selectedAgentId === a.agent_id ? ' selected' : ''}" data-select="${a.agent_id}">
+      <div class="fleet-top">
+        <span class="fleet-name">${agentLabel(a.agent_id)}</span>
+        <span class="badge plane-${a.plane}">${a.plane}</span>
+      </div>
+      <div class="fleet-summary">${a.summary}</div>
+    </div>
+  `).join('');
+  $('fleet').innerHTML = allRow + rows;
+  $('fleet').querySelectorAll('[data-select]').forEach((row) => {
+    row.addEventListener('click', () => selectAgent(row.getAttribute('data-select') || null));
+  });
+}
+
+function selectAgent(agentId) {
+  selectedAgentId = agentId;
+  renderFleetRows();
+  renderAgentHeader();
+  loadProposals();
+  loadLedger();
+}
+
+function renderAgentHeader() {
+  const runBtn = $('runSelectedBtn');
+  if (selectedAgentId === null) {
+    $('agentHeaderTitle').textContent = 'All agents';
+    $('agentHeaderBody').textContent = 'Selecting an agent in the fleet list scopes proposals, the ledger and the funnel below to it.';
+    runBtn.style.display = 'none';
+    return;
+  }
+  const a = agentsCache.find((x) => x.agent_id === selectedAgentId);
+  if (!a) return;
+  $('agentHeaderTitle').textContent = agentLabel(a.agent_id);
+  $('agentHeaderBody').textContent = `${a.plane} plane · risk ceiling T${a.risk_ceiling} · ${a.summary}`;
+  runBtn.style.display = '';
 }
 
 async function runAgent(agentId) {
@@ -365,6 +439,7 @@ async function runAgent(agentId) {
 
 function renderFunnel(agentId, f) {
   $('funnelCard').style.display = '';
+  $('funnelSubtitle').textContent = `${agentId}, last run`;
   const rows = Object.entries(f).filter(([k]) => k !== 'llm_residual_ratio');
   const ratio = f.llm_residual_ratio;
   let html = rows.map(([k, v]) => `
@@ -374,7 +449,7 @@ function renderFunnel(agentId, f) {
     const pct = (ratio * 100).toFixed(1);
     html += `<div class="funnel-stat ${ratio > 0.15 ? 'warn' : ''}"><div class="n">${pct}%</div><div class="l">reached the LLM (≤15% budget)</div></div>`;
   }
-  $('funnelGrid').innerHTML = `<div class="small muted" style="grid-column:1/-1;margin-bottom:4px">${agentId}, last run</div>` + html;
+  $('funnelGrid').innerHTML = html;
 }
 
 function renderCustodyGaps(gaps) {
@@ -417,6 +492,7 @@ async function loadProposals() {
   const status = $('statusFilter').value;
   if (tier) params.set('tier', tier);
   if (status) params.set('status', status);
+  if (selectedAgentId) params.set('agent_id', selectedAgentId);
   params.set('limit', '100');
   try {
     const proposals = await api('/api/proposals?' + params.toString());
@@ -431,7 +507,7 @@ async function loadProposals() {
           ${tierPill(p.assigned_tier)}
           <span class="action">${p.action_kind}</span>
           <span class="status">${p.status}</span>
-          <span class="small muted">${p.agent_id} · confidence ${p.confidence.toFixed(2)}</span>
+          <span class="small muted">${agentLabel(p.agent_id)} · confidence ${p.confidence.toFixed(2)}</span>
         </div>
         <div class="rationale">${p.rationale}</div>
       `;
@@ -490,9 +566,8 @@ async function decide(proposalId, verb) {
 
 async function loadLedger() {
   const params = new URLSearchParams();
-  const agent = $('ledgerAgent').value.trim();
   const action = $('ledgerAction').value.trim();
-  if (agent) params.set('agent_id', agent);
+  if (selectedAgentId) params.set('agent_id', selectedAgentId);
   if (action) params.set('action_kind', action);
   params.set('limit', '200');
   try {
@@ -509,7 +584,7 @@ async function loadLedger() {
           ${tierPill(e.tier)}
           <span class="outcome outcome-${e.outcome}">${e.outcome}</span>
           <span class="action">${e.action_kind}</span>
-          <span class="agent">${e.actor}</span>
+          <span class="agent">${agentLabel(e.actor)}</span>
         </div>
         <div class="trace">${e.reasoning_trace}\n\ntrace: ${e.otel_trace_id || 'n/a'}${e.before_state ? '\nbefore: ' + JSON.stringify(e.before_state) : ''}${e.after_state ? '\nafter: ' + JSON.stringify(e.after_state) : ''}</div>
       `;
@@ -526,8 +601,8 @@ async function loadLedger() {
 $('refreshBtn').addEventListener('click', refreshAll);
 $('tierFilter').addEventListener('change', loadProposals);
 $('statusFilter').addEventListener('change', loadProposals);
-$('ledgerAgent').addEventListener('change', loadLedger);
 $('ledgerAction').addEventListener('change', loadLedger);
+$('runSelectedBtn').addEventListener('click', () => { if (selectedAgentId) runAgent(selectedAgentId); });
 
 async function refreshAll() {
   await Promise.all([loadFleet(), loadProposals(), loadLedger()]);

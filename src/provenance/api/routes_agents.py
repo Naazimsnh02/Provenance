@@ -1,10 +1,13 @@
 """PRD §9 -- manual agent triggers, plus the published fleet registry.
 
 `GET /api/agents` is not in the PRD's literal route list but belongs in this
-file by the same logic as everything else in it: the fleet's shape -- three
-agents built, five honestly registered as `stub` -- is exactly what
-`agents/registry.py` already exposes via `registry_entries()`, and the demo
-UI needs a fleet view to render that honestly rather than only in the video.
+file by the same logic as everything else in it: the fleet's shape is
+exactly what `agents/registry.py` already exposes via `registry_entries()`,
+and the demo UI needs a fleet view to render that rather than only in the
+video. All eight agents are `built` as of this file; `_BUILT` stays a
+separate map (not just a `build_state` filter over `FLEET`) so a future
+agent added to the registry before its class exists still 404s cleanly
+through `FLEET.get()` rather than crashing on an import that isn't there yet.
 """
 
 from __future__ import annotations
@@ -15,11 +18,16 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
+from provenance.agents.attestor.agent import AttestorAgent
 from provenance.agents.base import Trigger, TriggerKind
 from provenance.agents.custody.agent import CustodyAgent
+from provenance.agents.lifecycle.agent import LifecycleAgent
 from provenance.agents.normalizer.agent import NormalizerAgent
+from provenance.agents.position.agent import PositionAgent
 from provenance.agents.registry import FLEET, registry_entries
+from provenance.agents.renewal.agent import RenewalAgent
 from provenance.agents.resolver.agent import ResolverAgent
+from provenance.agents.steward.agent import StewardAgent
 from provenance.api.deps import get_gateway, get_stores
 from provenance.gateway import AgentGateway
 from provenance.models.proposals import Proposal
@@ -27,12 +35,18 @@ from provenance.store import Stores
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
 
-#: Only the Phase 1 built agents are runnable. Everything else in `FLEET` is
-#: `stub` and answers 501 rather than being silently absent from this map.
+#: Agents runnable via this route. All eight agents in `FLEET` are `built`
+#: and present here; a future agent registered before its class exists
+#: would answer 501 rather than being silently absent from this map.
 _BUILT: dict[str, type] = {
     "resolver": ResolverAgent,
     "normalizer": NormalizerAgent,
     "custody": CustodyAgent,
+    "attestor": AttestorAgent,
+    "steward": StewardAgent,
+    "position": PositionAgent,
+    "renewal": RenewalAgent,
+    "lifecycle": LifecycleAgent,
 }
 
 
@@ -74,8 +88,8 @@ async def run_agent(
     if agent_cls is None:
         raise HTTPException(
             501,
-            f"{agent_id} is specified in the PRD ({descriptor.summary}) but not "
-            "built in Phase 1 -- registered as a stub, not faked",
+            f"{agent_id} is registered ({descriptor.summary}) but has no runnable "
+            "implementation",
         )
 
     # The gateway, not the broker: the agent then reads through its scoped

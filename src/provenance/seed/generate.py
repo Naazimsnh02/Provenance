@@ -30,8 +30,9 @@ from provenance.models.contracts import Contract
 from provenance.models.custody import CustodyEvent
 from provenance.models.entitlements import Entitlement, LicenseMetric
 from provenance.models.facts import SourceSystem
-from provenance.models.people import Person
+from provenance.models.people import Person, Seat
 from provenance.models.software import RawInstall, SoftwareTitle
+from provenance.models.usage import UsageSignal
 from provenance.store import Stores
 
 SEED = 20260101  # fixed RNG seed: determinism is what makes re-runs idempotent
@@ -774,6 +775,168 @@ def generate_contracts(titles: list[SoftwareTitle]) -> list[Contract]:
     return contracts
 
 
+#: Subscription-metered titles from `COMMERCIAL_TITLES`, by their generated
+#: `title_id` -- Steward's seat pool. Indices: 7 Adobe Creative Cloud,
+#: 8 Jira, 9 Confluence, 10 Slack, 11 Zoom, 12 Salesforce, 27 GitHub.
+SEAT_MONTHLY_COST: dict[str, float] = {
+    "ttl_seed_07": 79.99,
+    "ttl_seed_08": 15.00,
+    "ttl_seed_09": 11.00,
+    "ttl_seed_10": 15.00,
+    "ttl_seed_11": 20.00,
+    "ttl_seed_12": 175.00,
+    "ttl_seed_27": 21.00,
+}
+SEAT_TITLE_IDS = list(SEAT_MONTHLY_COST)
+
+#: Not in `COMMERCIAL_TITLES` -- a break-glass title that exists only to make
+#: `ProtectedTitles.is_protected`'s marker match demonstrable in the seed
+#: data, per PRD §6.5's guardrail that this must never be code Steward can
+#: talk itself past.
+PROTECTED_TITLE_ID = "ttl_seed_admin_console"
+
+
+@dataclass
+class SeedSeats:
+    seats: list[Seat] = field(default_factory=list)
+    signals: list[UsageSignal] = field(default_factory=list)
+    extra_titles: list[SoftwareTitle] = field(default_factory=list)
+
+
+def generate_seats(people: list[Person]) -> SeedSeats:
+    """PRD §6.5's four demonstrable Steward cases, plus a baseline of ordinary
+    active seats so a sweep has real signal, not only exceptions.
+
+    `UsageSignal.source` is recorded as `OKTA` for every signal regardless of
+    `kind` -- the seed estate has no per-vendor `SourceSystem` value, and the
+    signal's `kind` (not its `source`) is what `dormancy_score` reasons about.
+    """
+    rng = _rng()
+    out = SeedSeats()
+
+    protected_title = SoftwareTitle(
+        title_id=PROTECTED_TITLE_ID,
+        publisher="Acme IT",
+        product="Acme Global Admin Console",
+        is_commercial=True,
+        license_metric=LicenseMetric.SUBSCRIPTION_SEAT,
+        aliases=["Acme Global Admin Console"],
+    )
+    out.extra_titles.append(protected_title)
+
+    active_employees = [
+        p for p in people if p.employment_status == "active" and p.worker_type == "employee"
+    ]
+    on_leave = [p for p in people if p.employment_status == "on_leave"]
+
+    counter = 0
+
+    def _seat_id() -> str:
+        nonlocal counter
+        sid = f"sea_seed_{counter:04d}"
+        counter += 1
+        return sid
+
+    def _signal(seat_id: str, kind: str, days_ago: int) -> UsageSignal:
+        return UsageSignal(
+            seat_id=seat_id,
+            kind=kind,
+            source=SourceSystem.OKTA,
+            observed_at=NOW - timedelta(days=days_ago),
+        )
+
+    # 1. High-confidence dormant: a real vendor-usage-API signal, stale well
+    #    past the 60-day floor. Steward should auto-suspend this one.
+    dormant_person = active_employees[0]
+    dormant_seat = Seat(
+        seat_id=_seat_id(),
+        title_id="ttl_seed_10",
+        person_id=dormant_person.person_id,
+        assigned_at=NOW - timedelta(days=400),
+        last_active_at=NOW - timedelta(days=150),
+        activity_source=SourceSystem.OKTA,
+        monthly_cost_usd=SEAT_MONTHLY_COST["ttl_seed_10"],
+    )
+    out.seats.append(dormant_seat)
+    out.signals.append(_signal(dormant_seat.seat_id, "vendor_usage_api", 150))
+
+    # 2. Same staleness, but the person is on_leave -- the guardrail must
+    #    block this regardless of how dormant the seat looks.
+    leave_person = on_leave[0]
+    leave_seat = Seat(
+        seat_id=_seat_id(),
+        title_id="ttl_seed_11",
+        person_id=leave_person.person_id,
+        assigned_at=NOW - timedelta(days=300),
+        last_active_at=NOW - timedelta(days=200),
+        activity_source=SourceSystem.OKTA,
+        monthly_cost_usd=SEAT_MONTHLY_COST["ttl_seed_11"],
+    )
+    out.seats.append(leave_seat)
+    out.signals.append(_signal(leave_seat.seat_id, "vendor_usage_api", 200))
+
+    # 3. Same staleness, but the title is break-glass -- the marker guardrail
+    #    must block this one too, independent of employment status.
+    admin_person = active_employees[1]
+    admin_seat = Seat(
+        seat_id=_seat_id(),
+        title_id=PROTECTED_TITLE_ID,
+        person_id=admin_person.person_id,
+        assigned_at=NOW - timedelta(days=500),
+        last_active_at=NOW - timedelta(days=180),
+        activity_source=SourceSystem.OKTA,
+        monthly_cost_usd=0.0,
+    )
+    out.seats.append(admin_seat)
+    out.signals.append(_signal(admin_seat.seat_id, "vendor_usage_api", 180))
+
+    # 4. No usage signal at all, assigned recently -- below the 90-day floor
+    #    for a signal-less seat, so this must stay low-confidence, not
+    #    dormant. No UsageSignal is created for this seat on purpose.
+    young_person = active_employees[2]
+    young_seat = Seat(
+        seat_id=_seat_id(),
+        title_id="ttl_seed_09",
+        person_id=young_person.person_id,
+        assigned_at=NOW - timedelta(days=10),
+        last_active_at=None,
+        monthly_cost_usd=SEAT_MONTHLY_COST["ttl_seed_09"],
+    )
+    out.seats.append(young_seat)
+
+    # 5. No usage signal at all, assigned long ago -- past the 90-day floor,
+    #    so this one IS high-confidence dormant despite having no signal.
+    old_unsignaled_person = active_employees[3]
+    old_unsignaled_seat = Seat(
+        seat_id=_seat_id(),
+        title_id="ttl_seed_08",
+        person_id=old_unsignaled_person.person_id,
+        assigned_at=NOW - timedelta(days=200),
+        last_active_at=None,
+        monthly_cost_usd=SEAT_MONTHLY_COST["ttl_seed_08"],
+    )
+    out.seats.append(old_unsignaled_seat)
+
+    # Baseline: ordinary recently-active seats, one each for the next 40
+    # active employees, so a sweep has real non-dormant signal to skip past.
+    for person in active_employees[4:44]:
+        title_id = rng.choice(SEAT_TITLE_IDS)
+        days_ago = rng.randint(0, 20)
+        seat = Seat(
+            seat_id=_seat_id(),
+            title_id=title_id,
+            person_id=person.person_id,
+            assigned_at=NOW - timedelta(days=rng.randint(30, 700)),
+            last_active_at=NOW - timedelta(days=days_ago),
+            activity_source=SourceSystem.OKTA,
+            monthly_cost_usd=SEAT_MONTHLY_COST[title_id],
+        )
+        out.seats.append(seat)
+        out.signals.append(_signal(seat.seat_id, "sso_login", days_ago))
+
+    return out
+
+
 @dataclass
 class CustodyBundle:
     assets: list[Asset]
@@ -883,9 +1046,10 @@ async def generate(stores: Stores) -> dict:
     contracts = generate_contracts(titles)
     entitlements = generate_entitlements(titles, contracts)
     custody = generate_custody()
+    seats = generate_seats(people)
 
     await _gather_limited([stores.people.put(p) for p in people])
-    await _gather_limited([stores.titles.put(t) for t in titles])
+    await _gather_limited([stores.titles.put(t) for t in [*titles, *seats.extra_titles]])
     await _gather_limited([stores.contracts.put(c) for c in contracts])
     await _gather_limited([stores.entitlements.put(e) for e in entitlements])
     await _gather_limited([stores.raw_installs.put(r) for r in installs])
@@ -897,6 +1061,8 @@ async def generate(stores: Stores) -> dict:
     )
     await _gather_limited([stores.assets.put(a) for a in custody.assets])
     await _gather_limited([stores.custody.put(e) for e in custody.events])
+    await _gather_limited([stores.seats.put(s) for s in seats.seats])
+    await _gather_limited([stores.usage_signals.put(s) for s in seats.signals])
 
     device_source_counts = {source.value: 0 for source in DEVICE_SOURCES}
     for rec in devices.records:
@@ -924,6 +1090,7 @@ async def generate(stores: Stores) -> dict:
         },
         "people": {"total": len(people)},
         "contracts": {"total": len(contracts)},
+        "seats": {"total": len(seats.seats), "usage_signals": len(seats.signals)},
         "custody": {
             "assets_awaiting_disposal": len(custody.assets),
             "valid_certificates": custody.valid_certs,
@@ -959,6 +1126,10 @@ def _print_report(report: dict) -> None:
 
     print(f"People: {report['people']['total']}")
     print(f"Contracts: {report['contracts']['total']}")
+    print(
+        f"Seats: {report['seats']['total']} "
+        f"({report['seats']['usage_signals']} usage signals)"
+    )
 
     c = report["custody"]
     print(

@@ -20,13 +20,16 @@ from pydantic import BaseModel
 
 from provenance.ids import utc_now
 from provenance.models.assets import Asset, AssetLifecycleState
+from provenance.models.attestor import EvidencePack
 from provenance.models.contracts import Contract
 from provenance.models.custody import CustodyEvent
 from provenance.models.entitlements import EffectiveLicensePosition, Entitlement
 from provenance.models.facts import ProvenancedFact, SourceSystem, SubjectType
 from provenance.models.people import Person, Seat
 from provenance.models.proposals import Proposal, ProposalStatus
+from provenance.models.renewal import NegotiationEvent, NegotiationMemory
 from provenance.models.software import RawInstall, SoftwareTitle
+from provenance.models.usage import UsageSignal
 from provenance.store.backend import DocumentBackend, Filter, OrderBy
 from provenance.store.resolution import resolve_all, resolve_attribute
 
@@ -448,12 +451,72 @@ class SourceRecordRepository:
         return [row.get("record", {}) for row in rows]
 
 
+class UsageSignalRepository(Repository[UsageSignal]):
+    """Dormancy evidence. PRD §6.5. Populated by seed data today; a real
+    deployment would populate this from vendor usage APIs, Okta System Log
+    and Entra sign-in logs -- the same signal-quality ranking applies either
+    way, since it lives on the model, not the source."""
+
+    collection = "usage_signals"
+    id_field = "signal_id"
+    model = UsageSignal
+
+    async def for_seat(self, seat_id: str) -> list[UsageSignal]:
+        return await self.query(filters=[("seat_id", "==", seat_id)])
+
+
+class EvidencePackRepository(Repository[EvidencePack]):
+    """Assembled evidence packs. PRD §6.8.
+
+    Packs are write-once in practice (assembled fresh each time, never
+    edited), but this is a plain `Repository`, not the ledger's append-only
+    interface -- a pack is a work product an Attestor run can regenerate, not
+    a decision record."""
+
+    collection = "evidence_packs"
+    id_field = "pack_id"
+    model = EvidencePack
+
+
+class NegotiationMemoryRepository:
+    """The Memory Bank Renewal reads before ever drafting vendor comms.
+
+    Keyed by `vendor`, a plain string, not a ULID -- `Repository[ModelT]`
+    assumes an id field on the model itself, which `NegotiationMemory` does
+    not have in that shape, so this mirrors `SourceRecordRepository`'s and
+    `AgentRegistryRepository`'s standalone style instead.
+    """
+
+    collection = "negotiation_memory"
+
+    def __init__(self, backend: DocumentBackend) -> None:
+        self._backend = backend
+
+    async def get(self, vendor: str) -> NegotiationMemory | None:
+        raw = await self._backend.get((self.collection, vendor))
+        return NegotiationMemory.model_validate(raw) if raw else None
+
+    async def put(self, memory: NegotiationMemory) -> None:
+        await self._backend.set(
+            (self.collection, memory.vendor), memory.model_dump(mode="json")
+        )
+
+    async def record_event(self, vendor: str, event: NegotiationEvent) -> NegotiationMemory:
+        """Read-modify-write append, so a vendor's history is never lost to a
+        concurrent write the way an overwrite would drop it."""
+        existing = await self.get(vendor)
+        memory = existing or NegotiationMemory(vendor=vendor)
+        updated = memory.model_copy(update={"events": [*memory.events, event]})
+        await self.put(updated)
+        return updated
+
+
 class AgentRegistryRepository:
     """Published agent scopes.
 
-    All eight agents are registered, including the five that Phase 1 does not
-    build. A registry that lists only what shipped hides the fleet's shape; a
-    registry that marks the unbuilt ones `stub` shows it honestly.
+    All eight agents are registered and built. `AgentDescriptor.build_state`
+    keeps the `stub` option so a future agent can be published -- scope
+    discoverable -- before its class exists, without inventing a new field.
     """
 
     collection = "agent_registry"

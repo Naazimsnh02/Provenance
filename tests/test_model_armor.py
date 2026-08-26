@@ -228,12 +228,12 @@ async def test_publish_registry_writes_all_eight_agents(gateway, stores) -> None
     }
 
 
-async def test_published_registry_marks_the_five_unbuilt_agents_as_stubs(gateway, stores) -> None:
+async def test_published_registry_marks_no_agent_as_stub(gateway, stores) -> None:
     """The fleet's shape has to be honest in the data, not only in the video."""
     await gateway.publish_registry()
     published = {row["agent_id"]: row for row in await stores.registry.all()}
     stubs = {a for a, row in published.items() if row["build_state"] == "stub"}
-    assert stubs == {"position", "lifecycle", "steward", "renewal", "attestor"}
+    assert stubs == set()
 
 
 async def test_publishing_is_idempotent(gateway, stores) -> None:

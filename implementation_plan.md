@@ -6,6 +6,35 @@ Phase numbering follows the PRD: **Phase 1** is the hackathon submission, split 
 
 ---
 
+## Current status (as of 2026-08-26)
+
+**Phase 1 is complete, and beyond its original scope.** All eight agents —
+Resolver, Normalizer, Custody, Position, Lifecycle, Steward, Renewal,
+Attestor — are `build_state="built"` in `agents/registry.py::FLEET`, each
+with a real agent, tools, prompts and (where it emits actions) a broker
+executor. 280 tests pass. Deployed and publicly reachable on Cloud Run. The
+Phase 1 sub-phase notes below (1A–1H) are left as written for the historical
+build order; where a note says an agent is "unbuilt" or "stubbed," that was
+true at the time the note was written and is not true now.
+
+**Phase 2 (read-only pilot) is partially built**, ahead of its own
+sequencing: real connectors exist for all six named sources (Entra, Intune,
+Jamf, SCCM, Okta, ServiceNow), plus the precision harness and demo-mode
+fixtures. Only ServiceNow has live credentials in this environment; the rest
+are unit-tested against fakes, not run live. The ServiceNow write-back
+mechanism question is resolved (Table API). Attestor — originally slated to
+be *built* in Phase 2 — shipped early as part of the Phase 1 fleet
+completion. Remaining Phase 2 open questions (per-class recency half-life,
+Steward's no-usage-API policy, multi-tenancy partitioning) are still open,
+and a real blocking gap remains in `agents/resolver/matching.py::block_candidates()`
+(never blocks on `azure_ad_device_id`) — see `connectors/entra.py`'s
+docstring.
+
+**Phase 3 (graduated autonomy) has not started.** It is gated on Phase 2's
+real-data precision measurement, which hasn't happened outside ServiceNow.
+
+---
+
 ## Guiding constraints (apply to every phase)
 
 These are the invariants the whole submission rests on. A phase is not done if it breaks one.
@@ -22,7 +51,7 @@ These are the invariants the whole submission rests on. A phase is not done if i
 
 ## Phase 1 — Hackathon build
 
-Scope: **Resolver, Normalizer, Custody**, plus broker, ledger, API, UI and GEAP wiring. Position, Lifecycle, Steward, Renewal and Attestor are **specified but not built** — registry-stubbed only, and named as unbuilt in the video.
+Original scope: **Resolver, Normalizer, Custody**, plus broker, ledger, API, UI and GEAP wiring, with Position, Lifecycle, Steward, Renewal and Attestor registry-stubbed only. That scope shipped first (1A–1H below); **all five of the deferred agents were subsequently built out for real** — see "Current status" above.
 
 ### 1A · Foundation — models, store, rules
 
@@ -235,6 +264,14 @@ clobbered the device's flat projection — fixed by namespacing
 `JamfAppConnector.record_id()` as `apps:{id}`, the same pattern
 `SccmSoftwareConnector` already used.
 
+**Update, 2026-08-23/24 (superseding "Not done" above): Attestor is built.**
+It shipped as part of the same fleet-completion push that built Position,
+Lifecycle, Steward and Renewal — see "Current status" at the top of this
+document. Everything else in the "Not done" sentence still holds: the open
+questions (per-class recency half-life, Steward's no-usage-API policy,
+multi-tenancy) are unresolved, live credentials are still ServiceNow-only,
+and the `azure_ad_device_id` blocking gap is unpatched.
+
 ---
 
 ## Phase 3 — Graduated autonomy
@@ -264,7 +301,7 @@ Each suite is the exit gate for its phase; none are deferred to the end.
 | `test_resolver_matching.py` | 1D | exact serial bypasses LLM · blocking reduces candidates · four variants → one asset · similar hostnames not merged · reimaged merges on serial |
 | `test_custody_invariants.py` | 1F | deregistration refused without certificate · allowed with · broken chain detected |
 | `test_sod_enforcement.py` | 1G | agent cannot approve own proposal · principal from auth context · ledger has no update/delete path |
-| `test_position_metrics.py` | Phase 3 | PVU counts eligible cluster not executing host · ILMT gap reverts to full capacity · downgrade rights no false shortfall · no ELP without assumptions |
+| `test_agent_position.py` | Position build-out | PVU counts eligible cluster not executing host · ILMT gap reverts to full capacity · downgrade rights no false shortfall · no ELP without assumptions |
 
 ---
 
@@ -272,5 +309,5 @@ Each suite is the exit gate for its phase; none are deferred to the end.
 
 - **Innovation & operational utility (40%)** — the Action Broker executing T0/T1 autonomously is the claim. No surveyed vendor ships autonomous risk-tiered action; every one stops at flag-or-suggest. Show execution, not suggestion.
 - **Architectural discipline (30%)** — proposals-not-writes, deterministic tiering, append-only ledger, structural SoD, per-agent identity scoping, deterministic-before-inference cost control.
-- **Demo & production readiness (30%)** — README spin-up, architecture diagram, unedited video, visible Cloud Run/Vertex proof, and naming the five unbuilt agents plainly. A submission that states its own boundaries reads as more credible than one that claims the category.
+- **Demo & production readiness (30%)** — README spin-up, architecture diagram, unedited video, visible Cloud Run/Vertex proof, and stating plainly what's still open (Phase 2 credential coverage, Phase 3 autonomy rollout). A submission that states its own boundaries reads as more credible than one that claims the category.
 - **Optional bonus:** a public build write-up tagged `#AllThingsAgenticHackathon`.

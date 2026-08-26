@@ -560,10 +560,20 @@ async def test_tier_two_awaits_approval_and_does_not_execute(
 async def test_a_governed_but_unimplemented_action_reports_itself(
     live_broker: ActionBroker, make_proposal
 ) -> None:
-    """`recovery.chase.open` is tiered in policy; Lifecycle is not built, and no
-    executor is registered. The broker must say so, not invent a write."""
-    result = await live_broker.submit(
-        make_proposal("recovery.chase.open", agent_id="lifecycle", subject_ids=["ast_x"])
+    """`purchase.order.place` is tiered in policy and jointly owned by
+    Lifecycle and Renewal (PRD Appendix A), but neither builds an executor
+    for it (see the `position`/`renewal`/`lifecycle` registry entries' own
+    documentation of this joint-ownership gap). The broker must say so, not
+    invent a write. It is T2, so the no-executor branch is only reached on
+    approval, not on submission -- submission alone just parks it awaiting a
+    human, exactly as any other T2 proposal would."""
+    submitted = await live_broker.submit(
+        make_proposal("purchase.order.place", agent_id="renewal", subject_ids=["ast_x"])
+    )
+    assert submitted.status is ProposalStatus.AWAITING_APPROVAL
+
+    result = await live_broker.approve(
+        submitted.proposal_id, approver_principal="alice@acme.example"
     )
 
     assert result.status is ProposalStatus.REFUSED
@@ -795,15 +805,24 @@ async def test_approving_a_tier_zero_proposal_is_refused(
 # --------------------------------------------------------------------------- #
 
 
-def test_all_eight_agents_are_registered_with_five_marked_stub() -> None:
+def test_all_eight_agents_are_registered_and_built() -> None:
     from provenance.agents.registry import FLEET
 
     assert len(FLEET) == 8
     built = {d.agent_id for d in FLEET.values() if d.build_state == "built"}
     stubbed = {d.agent_id for d in FLEET.values() if d.build_state == "stub"}
 
-    assert built == {"resolver", "normalizer", "custody"}
-    assert stubbed == {"position", "lifecycle", "steward", "renewal", "attestor"}
+    assert built == {
+        "resolver",
+        "normalizer",
+        "custody",
+        "attestor",
+        "steward",
+        "position",
+        "renewal",
+        "lifecycle",
+    }
+    assert stubbed == set()
 
 
 def test_no_agent_declares_an_action_kind_absent_from_the_tier_table() -> None:

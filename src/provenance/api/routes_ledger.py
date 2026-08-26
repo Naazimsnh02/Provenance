@@ -72,7 +72,7 @@ async def get_elp(
     publisher: str,
     stores: Stores = Depends(get_stores),
 ) -> list[EffectiveLicensePosition]:
-    """Position is specified but not built in Phase 1 (PRD §12); this returns
-    whatever ELP records exist -- none, in this build -- rather than
-    fabricating a computation."""
+    """Returns whatever ELP records exist. Position (`elp.recompute`, T0)
+    writes these when it runs; publishers it hasn't run against yet simply
+    have none, rather than a fabricated computation standing in."""
     return await stores.elp.for_publisher(publisher)

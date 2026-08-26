@@ -27,6 +27,7 @@ class SubjectType(StrEnum):
     PERSON = "person"
     CONTRACT = "contract"
     SEAT = "seat"
+    EVIDENCE_PACK = "evidence_pack"
 
 
 class SourceSystem(StrEnum):

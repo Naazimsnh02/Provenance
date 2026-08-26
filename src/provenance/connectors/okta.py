@@ -2,10 +2,10 @@
 
 Dormancy signal, in the confidence order PRD §6.5 documents: direct vendor
 usage API > SSO last-login (this connector, and Entra sign-in logs) > OAuth
-grant activity > licence assignment with no signal at all. Steward is the
-consumer and is unbuilt in Phase 1/2 (PRD §6.5 stub), so this connector's
-facts have nowhere to land yet -- it exists so the signal is being collected
-before Steward needs it, not read by anything today.
+grant activity > licence assignment with no signal at all. Steward is built,
+but it currently reads seeded `usage_signals` rather than this connector's
+output -- this connector's facts have nowhere to land yet. It exists so the
+signal is being collected ahead of that wiring, not read by anything today.
 
 Respects the documented rate limit: a single API token gets up to 50% of the
 org-wide `/api/v1/logs` bucket, so `RetryPolicy` backing off on 429 with

@@ -8,8 +8,9 @@ the Resolver (`agents/resolver/agent.py::_load_records`) reads
 `agents.resolver.matching.SourceRecord.from_payload` expects (`hostname`,
 `serial_number`, `hardware_uuid`, `mac_addresses`, ...), and the Normalizer
 reads `raw_installs` directly as `RawInstall` rows. Neither goes through
-`ProvenancedFact` today -- Position/Lifecycle/Steward are the unbuilt agents
-that would consume facts on non-asset subjects, and Phase 1 built neither.
+`ProvenancedFact` today -- Position/Lifecycle/Steward are built, but they
+read their own typed models (`elp`, `seats`, `usage_signals`) rather than
+facts on non-asset subjects, so nothing consumes `to_facts()`'s output yet.
 
 So a connector here does three things, not one:
 
@@ -21,11 +22,11 @@ So a connector here does three things, not one:
    software-bearing source (Intune `detectedApps`, Jamf's installed-apps
    array, SCCM's `v_GS_INSTALLED_SOFTWARE`).
 3. `to_facts()` is on every connector because PRD §8 specifies it and because
-   it is what a future Position/Lifecycle build would re-derive non-asset
-   facts from. `ingest()` calls it and counts what it returns, but nothing
-   downstream reads those facts yet -- that is honest scope, not a shortcut:
-   Phase 1 deliberately did not build the repository path that would consume
-   them (`AssetRepository.append_fact` only, not `PersonRepository`).
+   it is what a future non-asset-subject consumer would re-derive facts from.
+   `ingest()` calls it and counts what it returns, but nothing downstream
+   reads those facts yet -- that is honest scope, not a shortcut: the
+   repository path that would consume them only exists for assets
+   (`AssetRepository.append_fact`, not `PersonRepository`).
 """
 
 from __future__ import annotations
