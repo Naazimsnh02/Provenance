@@ -69,6 +69,14 @@ class Settings(BaseSettings):
     resolver_auto_merge_threshold: float = Field(default=0.92, ge=0.0, le=1.0)
     resolver_discard_threshold: float = Field(default=0.45, ge=0.0, le=1.0)
     normalizer_min_confidence: float = Field(default=0.75, ge=0.0, le=1.0)
+    normalizer_llm_timeout_seconds: float = Field(default=25.0, gt=0.0)
+    """Per-install cap on the Gemini residual call. Without this a single slow
+    or stalled Vertex response hangs the whole `/run` request indefinitely --
+    there is no retry budget above this, it just fails that one install."""
+    normalizer_llm_concurrency: int = Field(default=8, ge=1)
+    """How many residual installs may be in flight against Gemini at once.
+    Run sequentially, a few hundred unrecognized installs -- each several
+    seconds against the model -- turn a single run into many minutes."""
     steward_max_suspensions_per_run: int = Field(default=25, ge=1)
     steward_min_days_idle: int = Field(default=60, ge=0)
     default_grace_hours: int = Field(default=168, ge=1)

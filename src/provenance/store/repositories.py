@@ -532,3 +532,26 @@ class AgentRegistryRepository:
 
     async def all(self) -> list[dict[str, Any]]:
         return await self._backend.query((self.collection,), order_by=[("agent_id", "asc")])
+
+
+class FunnelStatsRepository:
+    """Last `FunnelStats` (and custody chain-gap report) per agent.
+
+    A `/run` response is the only place these numbers exist otherwise -- the
+    agent instance that produced them is discarded at the end of the request
+    (`routes_agents.run_agent`). Persisting the latest one here is what lets
+    the console show a funnel card without requiring a human to have clicked
+    Run in that same browser tab. This is a mutable operational cache, not a
+    provenance record, so overwrite-in-place is correct -- unlike the ledger,
+    there is no audit reason to keep prior runs."""
+
+    collection = "agent_funnel_stats"
+
+    def __init__(self, backend: DocumentBackend) -> None:
+        self._backend = backend
+
+    async def put(self, agent_id: str, entry: dict[str, Any]) -> None:
+        await self._backend.set((self.collection, agent_id), entry)
+
+    async def get(self, agent_id: str) -> dict[str, Any] | None:
+        return await self._backend.get((self.collection, agent_id))

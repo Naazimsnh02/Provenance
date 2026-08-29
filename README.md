@@ -28,7 +28,7 @@ track.
 
 📦 **GitHub repository:** https://github.com/Naazimsnh02/Provenance
 
-🎥 **Demo video:** _[placeholder — link to the ~4 minute demo video]_
+🎥 **Demo video:** https://youtu.be/iauc3yFp-Xs
 
 <p align="center">
   <img src="docs/screenshots/Hero.png" alt="Provenance Dashboard" width="100%" />
@@ -184,6 +184,20 @@ Correlates HR directory status with device assignments, flagging departed employ
 
 <p align="center">
   <img src="docs/screenshots/Lifecycle.png" alt="Lifecycle Agent" width="100%" />
+</p>
+
+#### Steward — Unused seat & license reclamation
+Identifies dormant and inactive SaaS and software seat allocations across users, applying confidence scoring, activity thresholds, and batch rate limits before issuing automated reclamation actions.
+
+<p align="center">
+  <img src="docs/screenshots/Steward.png" alt="Steward Agent" width="100%" />
+</p>
+
+#### Renewal — Contract negotiation memory & optimization
+Analyzes upcoming renewal windows, historical contract terms, utilization trends, and license positions to generate rightsizing recommendations and draft vendor renewal agreements.
+
+<p align="center">
+  <img src="docs/screenshots/Renewal.png" alt="Renewal Agent" width="100%" />
 </p>
 
 ### Governance plane agents

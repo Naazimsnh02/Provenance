@@ -26,6 +26,7 @@ from provenance.store.repositories import (
     ElpRepository,
     EntitlementRepository,
     EvidencePackRepository,
+    FunnelStatsRepository,
     InvariantViolation,
     NegotiationMemoryRepository,
     PersonRepository,
@@ -60,6 +61,7 @@ class Stores:
     evidence_packs: EvidencePackRepository
     usage_signals: UsageSignalRepository
     negotiation_memory: NegotiationMemoryRepository
+    funnel_stats: FunnelStatsRepository
 
     @classmethod
     def from_backend(cls, backend: DocumentBackend) -> Stores:
@@ -81,6 +83,7 @@ class Stores:
             evidence_packs=EvidencePackRepository(backend),
             usage_signals=UsageSignalRepository(backend),
             negotiation_memory=NegotiationMemoryRepository(backend),
+            funnel_stats=FunnelStatsRepository(backend),
         )
 
     @classmethod
@@ -104,6 +107,7 @@ __all__ = [
     "EntitlementRepository",
     "EvidencePackRepository",
     "FirestoreBackend",
+    "FunnelStatsRepository",
     "InMemoryBackend",
     "InvariantViolation",
     "LedgerStore",

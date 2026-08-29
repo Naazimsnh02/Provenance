@@ -9,6 +9,7 @@ unit-testable via the `NormalizerLlm` protocol without a live API key.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import dataclass
 from typing import Literal, Protocol
@@ -101,16 +102,25 @@ class GeminiNormalizerLlm:
         from google.genai import types
 
         client = self._client_or_build()
-        response = await client.aio.models.generate_content(
-            model=self._settings.gemini_model,
-            contents=build_prompt(ctx),
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM_PROMPT,
-                response_mime_type="application/json",
-                response_schema=NormalizerDecision,
-                temperature=0.0,
-            ),
-        )
+        try:
+            response = await asyncio.wait_for(
+                client.aio.models.generate_content(
+                    model=self._settings.gemini_model,
+                    contents=build_prompt(ctx),
+                    config=types.GenerateContentConfig(
+                        system_instruction=SYSTEM_PROMPT,
+                        response_mime_type="application/json",
+                        response_schema=NormalizerDecision,
+                        temperature=0.0,
+                    ),
+                ),
+                timeout=self._settings.normalizer_llm_timeout_seconds,
+            )
+        except TimeoutError as exc:
+            raise TimeoutError(
+                f"Gemini residual call for install {ctx.install.raw_install_id!r} exceeded "
+                f"{self._settings.normalizer_llm_timeout_seconds}s"
+            ) from exc
         return NormalizerDecision.model_validate_json(response.text)
 
 

@@ -174,6 +174,15 @@
         { "fieldPath": "asset_id", "order": "ASCENDING" },
         { "fieldPath": "occurred_at", "order": "ASCENDING" }
       ]
+    },
+    {
+      "//": "Renewal's `get_elps_for_contract` (via `ElpRepository.for_publisher`) — every ELP for one publisher, newest first.",
+      "collectionGroup": "elp",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "publisher", "order": "ASCENDING" },
+        { "fieldPath": "at", "order": "DESCENDING" }
+      ]
     }
   ],
   "fieldOverrides": [

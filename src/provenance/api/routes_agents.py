@@ -30,6 +30,7 @@ from provenance.agents.resolver.agent import ResolverAgent
 from provenance.agents.steward.agent import StewardAgent
 from provenance.api.deps import get_gateway, get_stores
 from provenance.gateway import AgentGateway
+from provenance.ids import utc_now
 from provenance.models.proposals import Proposal
 from provenance.store import Stores
 
@@ -103,6 +104,12 @@ async def run_agent(
         funnel = dataclasses.asdict(stats)
         if hasattr(stats, "llm_residual_ratio"):
             funnel["llm_residual_ratio"] = stats.llm_residual_ratio
+        # Persisted so the console can show the latest funnel for this agent
+        # to any browser, at any time -- not only the one that triggered this
+        # run. See `FunnelStatsRepository` for why an overwrite is correct here.
+        await stores.funnel_stats.put(
+            agent_id, {"agent_id": agent_id, "funnel": funnel, "ts": utc_now().isoformat()}
+        )
 
     chain_gaps = None
     gaps = getattr(agent, "last_audit_gaps", None)
@@ -113,3 +120,27 @@ async def run_agent(
         }
 
     return RunResponse(proposals=proposals, funnel=funnel, custody_chain_gaps=chain_gaps)
+
+
+class FunnelResponse(BaseModel):
+    agent_id: str
+    funnel: dict[str, Any] | None = None
+    ts: str | None = None
+    """`None` when this agent has never produced a funnel -- no run yet, or
+    an agent kind (Custody, Attestor) that doesn't track one."""
+
+
+@router.get("/{agent_id}/funnel", response_model=FunnelResponse)
+async def get_agent_funnel(
+    agent_id: str,
+    stores: Stores = Depends(get_stores),
+) -> FunnelResponse:
+    """Latest persisted funnel for one agent, independent of who ran it or
+    when -- what makes the console's funnel card a permanent fixture rather
+    than something only the browser that clicked Run ever sees."""
+    if FLEET.get(agent_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"unknown agent {agent_id}")
+    entry = await stores.funnel_stats.get(agent_id)
+    if entry is None:
+        return FunnelResponse(agent_id=agent_id)
+    return FunnelResponse(agent_id=agent_id, funnel=entry.get("funnel"), ts=entry.get("ts"))

@@ -31,6 +31,11 @@ class AgentDescriptor:
     """Collections this agent's executors may write. Agent Identity (1H) is
     configured from this: Normalizer writes normalization tables and nothing
     else; Custody authorizes pickups but never touches entitlements."""
+    tracks_funnel: bool = False
+    """Whether this agent's `.run()` sets `self.last_run_stats` (a
+    `FunnelStats`) -- Custody reports `last_audit_gaps` instead and Attestor
+    reports neither, so the console's funnel card should not claim either of
+    them "hasn't run yet" when the truth is they never will."""
 
     @property
     def identity(self) -> str:
@@ -60,6 +65,7 @@ FLEET: dict[str, AgentDescriptor] = {
         build_state="built",
         summary="Cross-source identity resolution over the reconciliation residual.",
         write_scope=frozenset({"assets", "assets/*/facts"}),
+        tracks_funnel=True,
     ),
     "normalizer": AgentDescriptor(
         agent_id="normalizer",
@@ -70,6 +76,7 @@ FLEET: dict[str, AgentDescriptor] = {
         build_state="built",
         summary="Software identity for the long tail no catalogue commits to.",
         write_scope=frozenset({"raw_installs", "software_titles"}),
+        tracks_funnel=True,
     ),
     "position": AgentDescriptor(
         agent_id="position",
@@ -81,6 +88,7 @@ FLEET: dict[str, AgentDescriptor] = {
         summary="Effective license position: metric-aware consumption over installs and "
         "host data, with product-use-rights and coverage checks.",
         write_scope=frozenset({"elp"}),
+        tracks_funnel=True,
     ),
     # ---------------- action plane ----------------
     "lifecycle": AgentDescriptor(
@@ -102,6 +110,7 @@ FLEET: dict[str, AgentDescriptor] = {
         summary="Joiner / mover / leaver lifecycle, including rehire and "
         "contractor-to-FTE transitions.",
         write_scope=frozenset({"seats", "assets"}),
+        tracks_funnel=True,
     ),
     "steward": AgentDescriptor(
         agent_id="steward",
@@ -114,6 +123,7 @@ FLEET: dict[str, AgentDescriptor] = {
         build_state="built",
         summary="Utilisation and reclaim: suspends idle seats with a rollback window.",
         write_scope=frozenset({"seats", "assets"}),
+        tracks_funnel=True,
     ),
     "renewal": AgentDescriptor(
         agent_id="renewal",
@@ -127,6 +137,7 @@ FLEET: dict[str, AgentDescriptor] = {
         summary="Contract and vendor cycle: decision-window scan, deterministic "
         "renewal recommendation, and a per-vendor negotiation memory.",
         write_scope=frozenset({"contracts", "negotiation_memory"}),
+        tracks_funnel=True,
     ),
     "custody": AgentDescriptor(
         agent_id="custody",
@@ -187,6 +198,7 @@ def registry_entries() -> list[dict[str, object]]:
             "write_scope": sorted(d.write_scope),
             "build_state": d.build_state,
             "summary": d.summary,
+            "tracks_funnel": d.tracks_funnel,
         }
         for d in sorted(FLEET.values(), key=lambda d: d.agent_id)
     ]

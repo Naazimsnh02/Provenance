@@ -418,9 +418,39 @@ function selectAgent(agentId) {
   selectedAgentId = agentId;
   renderFleetRows();
   renderAgentHeader();
-  $('funnelCard').style.display = 'none';
+  refreshFunnel();
   loadProposals();
   loadLedger();
+}
+
+// The funnel card is a permanent fixture of the agent view, but only for
+// agents that actually produce one -- `tracks_funnel` on the registry entry
+// (agents/registry.py) says which do, since a fresh agent instance is the
+// only place `last_run_stats` ever lives (routes_agents.run_agent) and
+// Custody/Attestor never set it at all. Showing "click Run" on those two
+// would be a lie, so the card just doesn't appear for them.
+async function refreshFunnel() {
+  const a = selectedAgentId !== null ? agentsCache.find((x) => x.agent_id === selectedAgentId) : null;
+  if (!a || !a.tracks_funnel) {
+    $('funnelCard').style.display = 'none';
+    return;
+  }
+  $('funnelCard').style.display = '';
+  try {
+    const result = await api(`/api/agents/${selectedAgentId}/funnel`);
+    if (result.funnel) {
+      renderFunnel(result.agent_id, result.funnel, result.ts);
+    } else {
+      renderFunnelEmpty(result.agent_id);
+    }
+  } catch (e) {
+    toast('funnel: ' + e.message, true);
+  }
+}
+
+function renderFunnelEmpty(agentId) {
+  $('funnelSubtitle').textContent = `${agentId}, no run yet`;
+  $('funnelGrid').innerHTML = '<div class="small muted">No funnel stats yet for this agent - click Run to generate one.</div>';
 }
 
 function renderAgentHeader() {
@@ -441,24 +471,54 @@ function renderAgentHeader() {
 async function runAgent(agentId) {
   try {
     toast(`running ${agentId}…`);
+    if (selectedAgentId === agentId && tracksFunnel(agentId)) renderFunnelRunning(agentId);
     const result = await api(`/api/agents/${agentId}/run`, { method: 'POST', body: JSON.stringify({}) });
     toast(`${agentId}: ${result.proposals.length} proposal(s) emitted`);
-    if (result.funnel) renderFunnel(agentId, result.funnel);
+    // The run itself persisted the funnel server-side (routes_agents.run_agent);
+    // render the response directly rather than round-tripping a GET, but any
+    // other tab/session will pick it up via refreshFunnel's poll.
+    if (selectedAgentId === agentId && tracksFunnel(agentId)) {
+      if (result.funnel) renderFunnel(agentId, result.funnel, new Date().toISOString());
+      else renderFunnelEmpty(agentId);
+    }
     if (result.custody_chain_gaps) renderCustodyGaps(result.custody_chain_gaps);
     await Promise.all([loadProposals(), loadLedger()]);
   } catch (e) {
     toast(`${agentId} run failed: ${e.message}`, true);
+    if (selectedAgentId === agentId) refreshFunnel();
   }
 }
 
-function renderFunnel(agentId, f) {
+function tracksFunnel(agentId) {
+  const a = agentsCache.find((x) => x.agent_id === agentId);
+  return !!(a && a.tracks_funnel);
+}
+
+function renderFunnelRunning(agentId) {
   $('funnelCard').style.display = '';
-  $('funnelSubtitle').textContent = `${agentId}, last run`;
+  $('funnelSubtitle').textContent = `${agentId}, running…`;
+  $('funnelGrid').innerHTML = '<div class="small muted">Collecting funnel stats…</div>';
+}
+
+function renderFunnel(agentId, f, ts) {
+  $('funnelCard').style.display = '';
+  const when = ts ? new Date(ts).toLocaleString() : 'last run';
+  $('funnelSubtitle').textContent = `${agentId}, ${when}`;
   const rows = Object.entries(f).filter(([k]) => k !== 'llm_residual_ratio');
   const ratio = f.llm_residual_ratio;
-  let html = rows.map(([k, v]) => `
+  let html = rows.map(([k, v]) => {
+    // Some funnel fields (e.g. renewal's recommendations_by_outcome) are a
+    // breakdown dict rather than a scalar -- expand into one tile per key
+    // instead of stringifying the object.
+    if (v && typeof v === 'object') {
+      return Object.entries(v).map(([subK, subV]) => `
+        <div class="funnel-stat"><div class="n">${subV}</div><div class="l">${k.replace(/_/g, ' ')}: ${subK.replace(/_/g, ' ')}</div></div>
+      `).join('');
+    }
+    return `
     <div class="funnel-stat"><div class="n">${v}</div><div class="l">${k.replace(/_/g, ' ')}</div></div>
-  `).join('');
+  `;
+  }).join('');
   if (ratio !== undefined) {
     const pct = (ratio * 100).toFixed(1);
     html += `<div class="funnel-stat ${ratio > 0.15 ? 'warn' : ''}"><div class="n">${pct}%</div><div class="l">reached the LLM (≤15% budget)</div></div>`;
@@ -623,7 +683,7 @@ async function refreshAll() {
 }
 
 refreshAll();
-setInterval(() => { loadProposals(); loadLedger(); }, 20000);
+setInterval(() => { loadProposals(); loadLedger(); refreshFunnel(); }, 20000);
 </script>
 </body>
 </html>

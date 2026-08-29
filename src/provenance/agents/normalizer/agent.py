@@ -20,6 +20,7 @@ refused/failed proposal, not a silent corruption.
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 
 from provenance.agents.base import BaseAgent, Trigger
@@ -52,6 +53,7 @@ class FunnelStats:
     normalized_matches: int = 0
     llm_calls: int = 0
     llm_non_commercial: int = 0
+    llm_timeouts: int = 0
     review_flagged: int = 0
     proposals_emitted: int = 0
 
@@ -80,6 +82,11 @@ class NormalizerAgent(BaseAgent):
             emit=self.emit,
         )
         self.last_run_stats: FunnelStats | None = None
+        # Bounds how many residual installs are in flight against Gemini at
+        # once. Only the model call in `_resolve_via_llm` waits on this --
+        # the deterministic stages never touch it, so they aren't slowed down
+        # queuing behind a limit that exists for the model call alone.
+        self._llm_semaphore = asyncio.Semaphore(self._settings.normalizer_llm_concurrency)
 
     # ------------------------------------------------------------------ run
 
@@ -89,14 +96,21 @@ class NormalizerAgent(BaseAgent):
         titles.sort(key=lambda t: t.title_id)  # stable order for deterministic ties
 
         stats = FunnelStats(total=len(installs))
-        proposals: list[Proposal] = []
+        # Run every install concurrently rather than one `await` at a time --
+        # sequentially, a few hundred unrecognized installs each taking
+        # several seconds against Gemini turns one run into many minutes,
+        # which is what reads as "hanging" from the console. `gather`
+        # preserves result order to match `installs`, so proposal order and
+        # the stable title-tie-break above are unaffected; `_llm_semaphore`
+        # caps how many of these are actually hitting the model at once.
+        results = await asyncio.gather(
+            *(self._resolve_one(install, titles, stats) for install in installs)
+        )
 
-        for install in installs:
-            proposal = await self._resolve_one(install, titles, stats)
-            if proposal is not None:
-                proposals.append(proposal)
-                if proposal.confidence < self._settings.normalizer_min_confidence:
-                    stats.review_flagged += 1
+        proposals = [p for p in results if p is not None]
+        for proposal in proposals:
+            if proposal.confidence < self._settings.normalizer_min_confidence:
+                stats.review_flagged += 1
 
         stats.proposals_emitted = len(proposals)
         self.last_run_stats = stats
@@ -175,7 +189,16 @@ class NormalizerAgent(BaseAgent):
         ctx = InstallContext(
             install=install, candidate_titles=candidates or titles[:_CANDIDATE_LIMIT]
         )
-        decision = await self._llm.decide(ctx)
+        async with self._llm_semaphore:
+            try:
+                decision = await self._llm.decide(ctx)
+            except TimeoutError:
+                # Left unresolved rather than raised: one stuck Vertex call
+                # must not fail every other install in the same run, and
+                # `raw_installs.unrecognized()` will hand this one back to a
+                # future run since its status was never touched.
+                stats.llm_timeouts += 1
+                return None
 
         evidence = [
             Evidence(kind="computation", ref="normalizer_llm", summary=item)
